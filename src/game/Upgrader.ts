@@ -6,18 +6,25 @@ import type { WeaponChoice, UpgraderItem, State, UpgraderView } from './types';
 import type { Weapons } from './Weapons';
 import type { MapObjects } from './MapObjects';
 
-interface UpgraderHooks { state(): State; setState(state: State): void; stopControls(): void; onChange(): void; onLock(until: number): void; showOverlay(title: string, message: string, button: string): Phaser.GameObjects.Text }
+interface UpgraderHooks {
+  state(): State;
+  setState(state: State): void;
+  stopControls(): void;
+  onChange(): void;
+  onLock(until: number): void;
+  showOverlay(title: string, message: string, button: string): Phaser.GameObjects.Text;
+}
 
 export class Upgrader {
   upgraderView?: UpgraderView;
-  upgraderSelection?: UpgraderItem;
-  upgraderTargetLevel = 0;
-  upgraderResult?: { weapon: UpgraderItem; level: number; won: boolean };
+  private upgraderSelection?: UpgraderItem;
+  private upgraderTargetLevel = 0;
+  private upgraderResult?: { weapon: UpgraderItem; level: number; won: boolean };
   upgraderSliderPointer: number | null = null;
   upgraderSpin?: { weapon: UpgraderItem; level: number; chance: number;
     from: number; travel: number; elapsed: number };
   lastChanceAvailable = false;
-  lastChanceRewards: WeaponChoice[] = [];
+  private lastChanceRewards: WeaponChoice[] = [];
   lastChanceLockedUntil = 0;
   lastLockDisplayedSecond = -1;
   lockMessage?: Phaser.GameObjects.Text;
@@ -47,7 +54,7 @@ export class Upgrader {
     const leftSlot = this.scene.add.rectangle(76, 325, 104, 100, 0x202a25).setStrokeStyle(2, 0x536657);
     const rightSlot = this.scene.add.rectangle(404, 325, 104, 100, 0x202a25).setStrokeStyle(2, 0xb6ef42);
     const pointer = this.scene.add.container(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, [
-      this.scene.add.triangle(103, 0, 0, -7, 0, 7, -16, 0, 0xffd36a),
+      this.scene.add.triangle(C.UPGRADER_WHEEL_RADIUS + C.UPGRADER_POINTER_OFFSET, 0, 0, -7, 0, 7, -16, 0, 0xffd36a),
     ]).setRotation(Math.PI / 2);
     this.overlay.add([ring, leftSlot, rightSlot, pointer]);
     text(76, 254, 'ПРЕДМЕТ', 12, C.COLORS.muted);
@@ -96,18 +103,18 @@ export class Upgrader {
     this.refreshUpgrader();
   }
 
-  upgraderItemLevel(item: UpgraderItem): number {
+  private upgraderItemLevel(item: UpgraderItem): number {
     return item === 'lastChance' ? this.lastChanceAvailable && !this.weapons.hasWeapons() ? 1 : 0 : this.weapons.weaponLevel(item);
   }
 
-  upgraderItemName(item: UpgraderItem): string {
+  private upgraderItemName(item: UpgraderItem): string {
     return item === 'lastChance' ? 'ПОСЛЕДНИЙ\nШАНС' : this.weapons.weaponName(item);
   }
 
-  selectUpgraderWeapon(weapon: UpgraderItem): void {
+  private selectUpgraderWeapon(weapon: UpgraderItem): void {
     if (this.state !== 'upgrader' || this.upgraderSpin || this.isLastChanceLocked() || this.upgraderItemLevel(weapon) === 0) return;
     if (weapon !== 'lastChance' && this.weapons.weaponLevel(weapon) >= C.MAX_WEAPON_LEVEL) {
-      this.upgraderView?.status.setText('МАКСИМУМ 10.\nОсобую форму можно получить с VIP.'); return;
+      this.upgraderView?.status.setText(`МАКСИМУМ ${C.MAX_WEAPON_LEVEL}.\nОсобую форму можно получить с VIP.`); return;
     }
     this.upgraderSelection = weapon;
     this.upgraderTargetLevel = weapon === 'lastChance' ? 0 : this.weapons.weaponLevel(weapon) + 1;
@@ -123,22 +130,22 @@ export class Upgrader {
     this.refreshUpgrader();
   }
 
-  upgraderChance(gain: number): number {
+  private upgraderChance(gain: number): number {
     return Math.max(C.UPGRADER_MIN_CHANCE, C.UPGRADER_BASE_CHANCE * C.UPGRADER_CHANCE_FACTOR ** (gain - 1));
   }
 
-  drawUpgraderRing(chance: number): void {
+  private drawUpgraderRing(chance: number): void {
     const ring = this.upgraderView!.ring;
-    ring.clear().lineStyle(18, 0x27312b).strokeCircle(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, C.UPGRADER_WHEEL_RADIUS);
-    ring.lineStyle(1, 0x536657).strokeCircle(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, 98);
+    ring.clear().lineStyle(C.UPGRADER_RING_WIDTH, 0x27312b).strokeCircle(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, C.UPGRADER_WHEEL_RADIUS);
+    ring.lineStyle(1, 0x536657).strokeCircle(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, C.UPGRADER_WHEEL_RADIUS + C.UPGRADER_RING_OUTER_OFFSET);
     const start = Math.PI / 2 - Math.PI * chance;
-    const green = new Phaser.Display.Color(142, 235, 32);
-    const orange = new Phaser.Display.Color(255, 156, 49);
-    const segments = 64;
+    const green = new Phaser.Display.Color(C.UPGRADER_RING_COLORS.start.r, C.UPGRADER_RING_COLORS.start.g, C.UPGRADER_RING_COLORS.start.b);
+    const orange = new Phaser.Display.Color(C.UPGRADER_RING_COLORS.middle.r, C.UPGRADER_RING_COLORS.middle.g, C.UPGRADER_RING_COLORS.middle.b);
+    const segments = C.UPGRADER_RING_SEGMENTS;
     for (let i = 0; i < segments && chance > 0; i += 1) {
       const warmth = 1 - Math.abs(2 * i / (segments - 1) - 1);
       const color = Phaser.Display.Color.Interpolate.ColorWithColor(green, orange, 100, warmth * 100);
-      ring.lineStyle(18, Phaser.Display.Color.GetColor(color.r, color.g, color.b));
+      ring.lineStyle(C.UPGRADER_RING_WIDTH, Phaser.Display.Color.GetColor(color.r, color.g, color.b));
       ring.beginPath().arc(C.UPGRADER_WHEEL_X, C.UPGRADER_WHEEL_Y, C.UPGRADER_WHEEL_RADIUS,
         start + Math.PI * 2 * chance * i / segments, start + Math.PI * 2 * chance * (i + 1) / segments).strokePath();
     }
@@ -158,7 +165,7 @@ export class Upgrader {
       this.drawUpgraderRing(chance);
     }
     view.input.setText(secret ? 'ПОСЛЕДНИЙ\nШАНС' : weapon ? `${this.upgraderItemName(weapon)}\nУР. ${current}` : 'ВЫБЕРИ\nПРЕДМЕТ');
-    view.output.setText(secret ? '2 СЛУЧАЙНЫХ\nОРУЖИЯ' : weapon ? `${this.upgraderItemName(weapon)}\nУР. ${this.upgraderTargetLevel}`
+    view.output.setText(secret ? `${C.LAST_CHANCE_REWARD_COUNT} СЛУЧАЙНЫХ\nОРУЖИЯ` : weapon ? `${this.upgraderItemName(weapon)}\nУР. ${this.upgraderTargetLevel}`
       : this.upgraderResult?.won ? this.upgraderResult.weapon === 'lastChance'
         ? this.lastChanceRewards.map(item => this.weapons.weaponName(item)).join('\n')
         : `${this.weapons.weaponName(this.upgraderResult.weapon)}\nУР. ${this.upgraderResult.level}\n✓ ПОЛУЧЕН` : '—');
@@ -180,10 +187,10 @@ export class Upgrader {
     view.exitButton.setAlpha(spinning || locked ? 0.35 : 1);
     view.status.setText(locked ? `ПОСЛЕДНИЙ ШАНС ПРОИГРАН.\nПродолжение через ${this.lastChanceLockSeconds()} с.`
       : spinning ? 'Стрелка решает исход. Дождись остановки.'
-      : secret ? 'Шанс 50%. Предмет расходуется за одну попытку.'
+      : secret ? `Шанс ${C.LAST_CHANCE_CHANCE * 100}%. Предмет расходуется за одну попытку.`
       : this.lastChanceAvailable ? 'ВСЁ ОРУЖИЕ ПОТЕРЯНО.\nОткрыт секретный предмет — последний шанс!'
       : this.upgraderResult?.weapon === 'lastChance' ? this.upgraderResult.won
-        ? 'ОТЫГРАЛСЯ! Получены два разных оружия уровня 1.'
+        ? `ОТЫГРАЛСЯ! Получено оружия: ${C.LAST_CHANCE_REWARD_COUNT}, уровень ${C.LAST_CHANCE_REWARD_LEVEL}.`
         : 'Минутный перерыв закончился.\nТеперь можно выйти и продолжить без оружия.'
       : this.upgraderResult ? this.upgraderResult.won
         ? 'УСПЕХ! Предмет улучшен и возвращён в инвентарь.'
@@ -195,7 +202,7 @@ export class Upgrader {
           : 'Выбери предмет. Попытки не ограничены.');
   }
 
-  startUpgraderSpin(): void {
+  private startUpgraderSpin(): void {
     const weapon = this.upgraderSelection;
     if (this.state !== 'upgrader' || !weapon || this.upgraderSpin || this.isLastChanceLocked() || this.upgraderItemLevel(weapon) === 0) return;
     if (weapon !== 'lastChance' && this.weapons.weaponLevel(weapon) >= C.MAX_WEAPON_LEVEL) return;
@@ -214,14 +221,14 @@ export class Upgrader {
     if (!spin || !this.upgraderView) return;
     spin.elapsed = Math.min(C.UPGRADER_SPIN_SECONDS, spin.elapsed + seconds);
     const progress = spin.elapsed / C.UPGRADER_SPIN_SECONDS;
-    this.upgraderView.pointer.rotation = spin.from + spin.travel * (1 - (1 - progress) ** 3);
+    this.upgraderView.pointer.rotation = spin.from + spin.travel * (1 - (1 - progress) ** C.UPGRADER_SPIN_EASE_POWER);
     if (progress < 1) return;
     const won = Math.abs(Phaser.Math.Angle.Wrap(this.upgraderView.pointer.rotation - Math.PI / 2)) <= Math.PI * spin.chance;
     if (spin.weapon === 'lastChance') {
       this.lastChanceAvailable = false;
       if (won) {
         this.lastChanceRewards = Phaser.Utils.Array.Shuffle([...C.WEAPONS]).slice(0, C.LAST_CHANCE_REWARD_COUNT);
-        for (const weapon of this.lastChanceRewards) this.weapons.setWeaponLevel(weapon, 1);
+        for (const weapon of this.lastChanceRewards) this.weapons.setWeaponLevel(weapon, C.LAST_CHANCE_REWARD_LEVEL);
       } else {
         this.lastChanceLockedUntil = Date.now() + C.LAST_CHANCE_LOCK_MS;
         this.hooks.onLock(this.lastChanceLockedUntil);
@@ -248,7 +255,7 @@ export class Upgrader {
     this.hooks.stopControls(); this.map.updateUpgraderObject(); this.hooks.onChange();
   }
 
-  readLastChanceLock(): number {
+  private readLastChanceLock(): number {
     try {
       const saved = Number(localStorage.getItem(C.LAST_CHANCE_LOCK_KEY));
       return Number.isSafeInteger(saved) && saved > Date.now() ? saved : 0;
@@ -259,7 +266,7 @@ export class Upgrader {
     return this.lastChanceLockedUntil > Date.now();
   }
 
-  lastChanceLockSeconds(): number {
+  private lastChanceLockSeconds(): number {
     return Math.max(0, Math.ceil((this.lastChanceLockedUntil - Date.now()) / 1000));
   }
 

@@ -6,21 +6,25 @@ import type { FlyingDrone, State } from './types';
 import type { Player } from './Player';
 import type { Weapons } from './Weapons';
 
-interface DroneHooks { state(): State; elapsed(): number; stopControls(): void }
+interface DroneHooks {
+  state(): State;
+  elapsed(): number;
+  stopControls(): void;
+}
 
 export class Drone {
-  droneCharge = false;
-  dronePickup?: Phaser.GameObjects.Container;
-  nextDronePickupAt = 0;
-  drones: FlyingDrone[] = [];
+  private droneCharge = false;
+  private dronePickup?: Phaser.GameObjects.Container;
+  private nextDronePickupAt = 0;
+  private drones: FlyingDrone[] = [];
   droneAiming = false;
   droneAimPointerId: number | null = null;
-  droneTarget?: Phaser.Math.Vector2;
-  dronePreview!: Phaser.GameObjects.Graphics;
-  droneHint!: Phaser.GameObjects.Container;
+  private droneTarget?: Phaser.Math.Vector2;
+  private dronePreview!: Phaser.GameObjects.Graphics;
+  private droneHint!: Phaser.GameObjects.Container;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
-    private readonly ui: Phaser.GameObjects.Layer, readonly player: Player, readonly weapons: Weapons, private readonly hooks: DroneHooks) {
+    ui: Phaser.GameObjects.Layer, readonly player: Player, readonly weapons: Weapons, private readonly hooks: DroneHooks) {
     this.nextDronePickupAt = Phaser.Math.Between(C.DRONE_FIRST_SPAWN_MIN, C.DRONE_FIRST_SPAWN_MAX);
     this.dronePreview = scene.add.graphics().setDepth(6).addToDisplayList(world);
     this.droneHint = scene.add.container(240, C.ARENA.top + 22, [
@@ -30,7 +34,7 @@ export class Drone {
   }
   private get state(): State { return this.hooks.state(); }
   private get elapsed(): number { return this.hooks.elapsed(); }
-  beginDroneAim(): void {
+  private beginDroneAim(): void {
     if (this.state !== 'playing' || !this.droneCharge) return;
     this.hooks.stopControls(); this.droneAiming = true; this.updateDroneAimPreview();
   }
@@ -73,7 +77,7 @@ export class Drone {
     this.droneCharge = false; this.cancelDroneAim();
   }
 
-  createDroneBody(x: number, y: number): Phaser.GameObjects.Container {
+  private createDroneBody(x: number, y: number): Phaser.GameObjects.Container {
     return this.scene.add.container(x, y, [
       this.scene.add.rectangle(0, 0, 30, 4, 0x527e8b).setRotation(0.65),
       this.scene.add.rectangle(0, 0, 30, 4, 0x527e8b).setRotation(-0.65),
@@ -96,12 +100,12 @@ export class Drone {
     if (this.droneCharge && !this.droneAiming) this.beginDroneAim();
   }
 
-  spawnDronePickup(): void {
+  private spawnDronePickup(): void {
     const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
     let x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * C.DRONE_PICKUP_SPAWN_DISTANCE,
       C.WORLD.left + C.DRONE_PICKUP_RADIUS, C.WORLD.right - C.DRONE_PICKUP_RADIUS);
     let y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * C.DRONE_PICKUP_SPAWN_DISTANCE,
-      C.WORLD.top + 64, C.WORLD.bottom - C.DRONE_PICKUP_RADIUS);
+      C.WORLD.top + C.DRONE_PICKUP_TOP_MARGIN, C.WORLD.bottom - C.DRONE_PICKUP_RADIUS);
     if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) <= C.DRONE_PICKUP_RADIUS) {
       x = this.player.x + (this.player.x < C.WORLD.right / 2 ? C.DRONE_PICKUP_SPAWN_DISTANCE : -C.DRONE_PICKUP_SPAWN_DISTANCE);
       y = this.player.y;

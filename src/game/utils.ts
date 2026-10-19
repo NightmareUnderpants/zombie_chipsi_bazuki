@@ -33,5 +33,5 @@ export function floatText(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, 
     resolution: C.UI_SCALE, fontFamily: 'system-ui, sans-serif', fontSize: '14px', fontStyle: 'bold', color,
     stroke: '#15271e', strokeThickness: 3,
   }).setOrigin(0.5).setDepth(5).addToDisplayList(world);
-  scene.tweens.add({ targets: text, y: y - 26, alpha: 0, duration: 650, onComplete: () => text.destroy() });
+  scene.tweens.add({ targets: text, y: y - C.FLOAT_TEXT_EFFECT.rise, alpha: 0, duration: C.FLOAT_TEXT_EFFECT.duration, onComplete: () => text.destroy() });
 }

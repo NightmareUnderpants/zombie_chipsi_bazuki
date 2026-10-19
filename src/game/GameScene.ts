@@ -28,7 +28,7 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   private kills = 0;
   private elapsed = 0;
-  private level = 1;
+  private level = C.STARTING_PLAYER_LEVEL;
   private experience = 0;
   private nextLevelXp = C.FIRST_LEVEL_XP;
   private bestScore = 0;
@@ -41,14 +41,14 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.state = 'ready'; this.score = 0; this.kills = 0; this.elapsed = 0;
-    this.level = 1; this.experience = 0; this.nextLevelXp = C.FIRST_LEVEL_XP;
+    this.level = C.STARTING_PLAYER_LEVEL; this.experience = 0; this.nextLevelXp = C.FIRST_LEVEL_XP;
     this.upgradeChoices = []; this.crystalChoices = []; this.selectedCrystal = undefined;
     this.bestScore = Math.max(this.bestScore, this.readBestScore());
     this.world = this.add.layer(); this.ui = this.add.layer();
     this.player = new Player(this, this.world);
     this.map = new MapObjects(this, this.world, this.player, {
       state: () => this.state, elapsed: () => this.elapsed,
-      onScore: () => { this.score += 1; this.saveBestScore(); },
+      onScore: () => { this.score += C.CHIP_SCORE; this.saveBestScore(); },
       onExperience: xp => this.gainExperience(xp), onLevel: () => this.grantPlayerLevel(),
       onCrystal: crystal => this.openCrystalMenu(crystal), onInteractions: () => this.hudView?.updateInteractionPrompt(),
     });
@@ -56,6 +56,7 @@ export class GameScene extends Phaser.Scene {
       state: () => this.state, elapsed: () => this.elapsed,
       hurtPlayer: (damage, label) => this.hurtPlayer(damage, label), onKill: () => { this.kills += 1; },
       onAceTorn: () => this.hudView.showAceAnnouncement(),
+      onPhaseTwo: () => this.hudView.showPhaseTwoAnnouncement(),
       onAceRemoved: enemy => { if (this.controls.aceSwipe?.zombie === enemy) this.controls.cancelAceSwipe(); },
     });
     this.weapons = new Weapons(this, this.world, this.player, this.enemies, {
@@ -84,6 +85,7 @@ export class GameScene extends Phaser.Scene {
       interact: () => this.interactNearby(), crystal: () => this.openCrystalMenu(),
     });
     this.controls = new Controls(this, this.ui, this.enemies, this.drone, this.upgradeStation, () => this.state);
+    for (const weapon of C.WEAPONS) this.weapons.setWeaponLevel(weapon, C.STARTING_WEAPON_LEVELS[weapon]);
     if (this.upgradeStation.isLastChanceLocked()) this.upgradeStation.showLastChanceLock();
     else this.showOverlay('ЗОМБИ, ЧИПСЫ, БАЗУКИ',
       'ИРКУТСК. Выживай и собирай чипсы!\n\nWASD / стрелки — движение\nЗажми мышь или палец и потяни — стик\nОружие стреляет автоматически.\nЖёлтые чипсы — опыт, красные — ХП.\n\nТуз: разрежь карту по диагонали.\nКристалл VIP улучшает оружие ур. 10.\nГроб и Апгрейдер: подойти и E.', 'ПОГНАЛИ  /  ENTER');
@@ -171,40 +173,41 @@ export class GameScene extends Phaser.Scene {
       this.map.collectMapPickups();
       if (this.state === 'playing') { this.map.updateLevelZone(seconds); this.drone.updateDronePickup(); }
     }
-    this.player.alpha = this.player.invulnerable > 0 ? 0.55 + Math.sin(this.elapsed * 35) * 0.25 : 1;
+    this.player.alpha = this.player.invulnerable > 0 ? C.PLAYER_HIT_EFFECT.alpha + Math.sin(this.elapsed * C.PLAYER_HIT_EFFECT.flickerSpeed) * C.PLAYER_HIT_EFFECT.flickerAmplitude : 1;
     this.hudView.updateHud();
   }
 
-  startRound(): void {
+  private startRound(): void {
     if (this.upgradeStation.isLastChanceLocked()) return;
     this.overlay.destroy();
     this.state = 'playing';
     this.input.keyboard?.resetKeys();
+    this.enemies.updateEvents();
   }
 
   hurtPlayer(damage: number, label: string): boolean {
     if (this.state !== 'playing' || !this.player.takeDamage(damage)) return false;
-    this.cameras.main.shake(100, 0.004);
+    this.cameras.main.shake(C.PLAYER_HIT_EFFECT.shakeDuration, C.PLAYER_HIT_EFFECT.shakeIntensity);
     floatText(this, this.world, this.player.x, this.player.y - 35, label, '#ff987d');
     if (this.player.health <= 0) this.endRound();
     return true;
   }
 
-  gainExperience(amount: number): void {
+  private gainExperience(amount: number): void {
     this.experience += amount;
     if (this.experience < this.nextLevelXp) return;
     this.experience -= this.nextLevelXp;
     this.grantPlayerLevel();
   }
 
-  grantPlayerLevel(): void {
+  private grantPlayerLevel(): void {
     this.nextLevelXp += C.LEVEL_XP_GAIN; this.level += 1;
     this.showUpgradeChoices();
   }
 
-  openCrystalMenu(crystal = this.map.nearbyPowerCrystal()): void {
+  private openCrystalMenu(crystal = this.map.nearbyPowerCrystal()): void {
     if (this.state !== 'playing' || !crystal || !this.map.powerCrystalPickups.includes(crystal)
-      || distanceBetween(crystal, this.player) > C.DRONE_PICKUP_RADIUS) return;
+      || distanceBetween(crystal, this.player) > C.CRYSTAL_PICKUP_RADIUS) return;
     this.selectedCrystal = crystal;
     this.controls.stopPointerControls(); this.input.keyboard?.resetKeys(); this.tweens.pauseAll();
     this.state = 'crystal'; this.crystalChoices = [...C.WEAPONS];
@@ -236,7 +239,7 @@ export class GameScene extends Phaser.Scene {
     bindButton(exit, () => this.closeCrystalMenu()); this.overlay.add([exit, exitLabel]);
   }
 
-  chooseImmortal(index: number): void {
+  private chooseImmortal(index: number): void {
     const weapon = this.crystalChoices[index];
     const crystal = this.selectedCrystal;
     if (this.state !== 'crystal' || !crystal || !this.map.powerCrystalPickups.includes(crystal)
@@ -246,7 +249,7 @@ export class GameScene extends Phaser.Scene {
     this.closeCrystalMenu();
   }
 
-  closeCrystalMenu(): void {
+  private closeCrystalMenu(): void {
     if (this.state !== 'crystal') return;
     if (this.selectedCrystal && this.map.powerCrystalPickups.includes(this.selectedCrystal)) this.map.dismissedCrystals.add(this.selectedCrystal);
     this.selectedCrystal = undefined;
@@ -255,13 +258,13 @@ export class GameScene extends Phaser.Scene {
     this.hudView.updateInteractionPrompt(); this.hudView.updateHud();
   }
 
-  interactNearby(): void {
+  private interactNearby(): void {
     if (this.map.canUseCoffin()) this.map.openCoffin();
     else if (this.map.nearbyPowerCrystal()) this.openCrystalMenu();
     else if (this.map.canUseUpgrader()) this.upgradeStation.openUpgrader();
   }
 
-  chooseUpgrade(index: number): void {
+  private chooseUpgrade(index: number): void {
     const weapon = this.upgradeChoices[index];
     if (this.state !== 'upgrading' || !weapon) return;
     this.weapons.setWeaponLevel(weapon, this.weapons.weaponLevel(weapon) + 1);
@@ -273,7 +276,7 @@ export class GameScene extends Phaser.Scene {
     this.hudView.updateHud();
   }
 
-  showUpgradeChoices(): void {
+  private showUpgradeChoices(): void {
     const choices = C.WEAPONS.filter(weapon => this.weapons.weaponLevel(weapon) < C.MAX_WEAPON_LEVEL);
     if (choices.length === 0) {
       floatText(this, this.world, this.player.x, this.player.y - 40, `УРОВЕНЬ ${this.level} · оружие на максимуме`, C.COLORS.yellow);
@@ -281,7 +284,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.controls.stopPointerControls();
     this.state = 'upgrading';
-    this.upgradeChoices = Phaser.Utils.Array.Shuffle(choices).slice(0, 3);
+    this.upgradeChoices = Phaser.Utils.Array.Shuffle(choices).slice(0, C.UPGRADE_CHOICE_COUNT);
     this.tweens.pauseAll();
     const centerX = C.UI_WIDTH / 2;
     const shade = this.add.rectangle(centerX, C.UI_HEIGHT / 2, C.UI_WIDTH, C.UI_HEIGHT, 0x0e1d17, 0.92).setInteractive();
@@ -294,7 +297,7 @@ export class GameScene extends Phaser.Scene {
     this.overlay = this.add.container(0, 0, [shade, heading, hint]).setDepth(10).addToDisplayList(this.ui);
     const next = this.weapons.bazookaStats(this.weapons.bazookaLevel + 1);
     const auraNext = this.weapons.luxStats(this.weapons.luxLevel + 1);
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < C.UPGRADE_CHOICE_COUNT; index += 1) {
       const y = 246 + index * 192;
       const weapon = this.upgradeChoices[index];
       const available = weapon !== undefined;
@@ -314,7 +317,7 @@ export class GameScene extends Phaser.Scene {
         resolution: C.UI_SCALE, fontFamily: 'monospace', fontSize: '12px', color: C.COLORS.muted,
       });
       const description = this.add.text(40, y - 20, weapon === 'bazooka'
-        ? hiring ? `Получить базуку · уровень 1\nПерезарядка: ${C.SHOT_COOLDOWN.toFixed(2)} с\nРадиус: ${C.BLAST_RADIUS}\nРакет: 1`
+        ? hiring ? `Получить базуку · уровень 1\nПерезарядка: ${C.SHOT_COOLDOWN.toFixed(2)} с\nРадиус: ${C.BLAST_RADIUS}\nРакет: ${C.BASE_SALVO_ROCKETS}`
           : `Уровень ${this.weapons.bazookaLevel} → ${this.weapons.bazookaLevel + 1}\nПерезарядка: ${this.weapons.shotCooldown.toFixed(2)} → ${next.shotCooldown.toFixed(2)} с\nРадиус: ${this.weapons.blastRadius} → ${next.blastRadius}\nРакет: ${this.weapons.salvoRockets} → ${next.salvoRockets}`
         : weapon === 'djigan'
           ? `${hiring ? 'Нанять · уровень 1' : `Уровень ${this.weapons.companionLevel} → ${this.weapons.companionLevel + 1}`}\nХодит рядом, стреляет сам\nПерезарядка:\n${hiring ? `${C.DJIGAN_SHOT_COOLDOWN.toFixed(2)} с` : `${this.weapons.companionCooldown(this.weapons.companionLevel).toFixed(2)} → ${this.weapons.companionCooldown(this.weapons.companionLevel + 1).toFixed(2)} с`}`
@@ -341,7 +344,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  endRound(): void {
+  private endRound(): void {
     this.state = 'ended'; this.hudView.updateHud();
     this.showOverlay('ЗОМБИ ДОБРАЛИСЬ ДО ТЕБЯ',
       `Ты продержался ${Math.floor(this.elapsed)} сек.\n\nСъедено чипсов: ${this.score}\nРекорд: ${this.bestScore}\nПобеждено зомби: ${this.kills}\n\nЕщё один забег? R / Enter — заново.`, 'ЕЩЁ РАЗ');
@@ -376,19 +379,19 @@ export class GameScene extends Phaser.Scene {
     return body;
   }
 
-  readBestScore(): number {
+  private readBestScore(): number {
     try {
       const saved = Number(localStorage.getItem(C.BEST_SCORE_KEY));
       return Number.isSafeInteger(saved) && saved >= 0 ? saved : 0;
     } catch { return 0; }
   }
 
-  saveBestScore(): void {
+  private saveBestScore(): void {
     if (this.score <= this.bestScore) return;
     this.bestScore = Math.max(this.score, this.readBestScore());
     try { localStorage.setItem(C.BEST_SCORE_KEY, String(this.bestScore)); }
     catch { /* Если хранилище недоступно, рекорд остаётся до закрытия игры. */ }
   }
 
-  private stats(): HudStats { return { state: this.state, score: this.score, kills: this.kills, elapsed: this.elapsed, bestScore: this.bestScore, level: this.level, experience: this.experience, nextLevelXp: this.nextLevelXp }; }
+  private stats(): HudStats { return { state: this.state, phase: this.enemies.phase, score: this.score, kills: this.kills, elapsed: this.elapsed, bestScore: this.bestScore, level: this.level, experience: this.experience, nextLevelXp: this.nextLevelXp }; }
 }

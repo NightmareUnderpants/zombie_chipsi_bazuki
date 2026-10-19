@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Проверка игровых механик</title>
+<style>body{background:#15271e;color:#f3edda;font:14px monospace}#game{height:200px;width:120px;position:fixed;right:0;top:0}pre{white-space:pre-wrap}</style>
+<h1>Проверка игровых механик</h1><pre id="results">Запуск…</pre><div id="game"></div>
+<script type="module">
+import {createGame} from '/src/game/config.ts';
+import Phaser from 'phaser';
+import {gameApi,runRegression} from './regression.js';
+const keys=['zombie-chipsi-bazuki.best-score','zombie-chipsi-bazuki.last-chance-lock'];const saved=keys.map(key=>localStorage.getItem(key));
+const restore=()=>keys.forEach((key,i)=>saved[i]===null?localStorage.removeItem(key):localStorage.setItem(key,saved[i]));
+addEventListener('beforeunload',restore);localStorage.removeItem(keys[1]);
+const out=document.querySelector('pre'),lines=[];const report=(name,ok)=>{lines.push(`${ok?'PASS':'FAIL'} ${name}`);out.textContent=lines.join('\n');};
+try{
+ const game=createGame('game');const waitReady=()=>new Promise((resolve,reject)=>{const deadline=Date.now()+10000;const timer=setInterval(()=>{const scene=game.scene.getScene('GameScene');if(scene?.controls?.keys&&scene.state==='ready'){clearInterval(timer);resolve(scene)}else if(Date.now()>deadline){clearInterval(timer);reject(Error('Сцена не готова: '+scene?.state))}},20)});
+ let scene=await waitReady();game.loop.stop();scene.startRound();scene.cameras.main.preRender();const results=runRegression(gameApi(scene),report);
+ const oldPlayer=scene.player;const oldMap=scene.map;const listeners=scene.input.listenerCount(Phaser.Input.Events.POINTER_DOWN);const blurListeners=game.events.listenerCount(Phaser.Core.Events.BLUR);localStorage.removeItem(keys[1]);scene.scene.restart();game.loop.start(game.step.bind(game));scene=await waitReady();game.loop.stop();
+ report('Перезапуск создаёт новые Player и MapObjects',scene.player!==oldPlayer&&scene.map!==oldMap);
+ report('Перезапуск очищает события, кристаллы, оружие и фазу',scene.player.health===10&&scene.weapons.bazookaLevel===1&&scene.map.coffins.length===0&&scene.map.powerCrystalPickups.length===0&&scene.enemies.vipCount===0&&scene.enemies.phase===1);
+ report('Перезапуск не дублирует обработчики ввода',scene.input.listenerCount(Phaser.Input.Events.POINTER_DOWN)===listeners&&game.events.listenerCount(Phaser.Core.Events.BLUR)===blurListeners);
+ const failed=lines.some(line=>line.startsWith('FAIL'));lines.push(failed?'ПРОВЕРКА НЕ ПРОЙДЕНА':`ВСЕ ПРОВЕРКИ ПРОШЛИ (${results.length+3})`);out.textContent=lines.join('\n');
+}catch(error){lines.push('ERROR '+error.stack);out.textContent=lines.join('\n')}finally{restore()}
+</script></html>

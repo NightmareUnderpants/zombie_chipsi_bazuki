@@ -6,26 +6,30 @@ import type { Rocket, Bullet, WeaponChoice } from './types';
 import type { Player } from './Player';
 import type { EnemySystem } from './EnemySystem';
 
-interface WeaponHooks { elapsed(): number; onChange(): void; onWeaponGained(): void }
+interface WeaponHooks {
+  elapsed(): number;
+  onChange(): void;
+  onWeaponGained(): void;
+}
 
 export class Weapons {
   immortalWeapons = new Set<WeaponChoice>();
-  immortalEffects!: Phaser.GameObjects.Graphics;
-  beamIn = C.ADAM_BEAM_INTERVAL;
-  rockets: Rocket[] = [];
-  bullets: Bullet[] = [];
-  bazookaLevel = 1;
+  private immortalEffects!: Phaser.GameObjects.Graphics;
+  private beamIn = C.ADAM_BEAM_INTERVAL;
+  private rockets: Rocket[] = [];
+  private bullets: Bullet[] = [];
+  bazookaLevel = 0;
   shotCooldown = C.SHOT_COOLDOWN;
   blastRadius = C.BLAST_RADIUS;
-  salvoRockets = 1;
+  salvoRockets = C.BASE_SALVO_ROCKETS;
   reload = 0;
-  companion?: Phaser.GameObjects.Container;
-  companionGun?: Phaser.GameObjects.Container;
+  private companion?: Phaser.GameObjects.Container;
+  private companionGun?: Phaser.GameObjects.Container;
   companionLevel = 0;
-  companionReload = 0;
+  private companionReload = 0;
   luxLevel = 0;
-  aura?: Phaser.GameObjects.Arc;
-  auraIn = 0;
+  private aura?: Phaser.GameObjects.Arc;
+  private auraIn = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     readonly player: Player, readonly enemies: EnemySystem, private readonly hooks: WeaponHooks) {
@@ -45,7 +49,7 @@ export class Weapons {
     this.reload = this.shotCooldown;
   }
 
-  createCompanion(): void {
+  private createCompanion(): void {
     const x = Phaser.Math.Clamp(this.player.x - C.COMPANION_FOLLOW_DISTANCE, C.WORLD.left + C.PLAYER_RADIUS, C.WORLD.right - C.PLAYER_RADIUS);
     const timati = this.immortalWeapons.has('djigan');
     this.companion = this.scene.add.container(x, this.player.y, [
@@ -61,7 +65,7 @@ export class Weapons {
       this.scene.add.rectangle(-7, -11, 11, 3, 0x3b2920).setRotation(-0.12),
       this.scene.add.rectangle(7, -11, 11, 3, 0x3b2920).setRotation(0.12),
       this.scene.add.rectangle(0, 1, 8, 3, 0xd5a47c),
-      this.scene.add.text(0, -39, timati ? '★ ТИМАТИ' : 'ДЖИГАН', {
+      this.scene.add.text(0, -39, timati ? `★ ${C.IMMORTAL_NAMES.djigan}` : C.WEAPON_NAMES.djigan, {
         resolution: C.UI_SCALE, fontFamily: 'monospace', fontSize: '11px', color: C.COLORS.yellow,
         stroke: '#15271e', strokeThickness: 3,
       }).setOrigin(0.5),
@@ -134,9 +138,9 @@ export class Weapons {
     }
   }
 
-  fireRocket(angle: number): void {
+  private fireRocket(angle: number): void {
     const potato = this.immortalWeapons.has('bazooka');
-    const body = this.scene.add.container(this.player.x + Math.cos(angle) * 35, this.player.y + Math.sin(angle) * 35, potato ? [
+    const body = this.scene.add.container(this.player.x + Math.cos(angle) * C.ROCKET_LAUNCH_OFFSET, this.player.y + Math.sin(angle) * C.ROCKET_LAUNCH_OFFSET, potato ? [
       this.scene.add.ellipse(0, 0, 23, 15, 0xcda46b).setStrokeStyle(2, 0x795637),
       this.scene.add.circle(-5, -3, 1.5, 0x795637), this.scene.add.circle(4, 3, 1.5, 0x795637),
       this.scene.add.circle(7, -2, 1, 0x795637),
@@ -147,7 +151,7 @@ export class Weapons {
     ]).setRotation(angle).setDepth(4).addToDisplayList(this.world);
     this.rockets.push({ body, vx: Math.cos(angle) * C.ROCKET_SPEED, vy: Math.sin(angle) * C.ROCKET_SPEED, life: C.ROCKET_LIFETIME,
       radius: this.blastRadius * (potato ? C.POTATO_RADIUS_FACTOR : 1), damage: potato ? C.POTATO_DAMAGE : C.ROCKET_DAMAGE,
-      color: potato ? 0xe8bd78 : 0xffd36a });
+      color: potato ? C.POTATO_COLOR : C.ROCKET_COLOR });
   }
 
   moveRockets(seconds: number): void {
@@ -156,7 +160,7 @@ export class Weapons {
       rocket.body.x += rocket.vx * seconds;
       rocket.body.y += rocket.vy * seconds;
       rocket.life -= seconds;
-      const hit = this.enemies.zombies.some(zombie => distanceBetween(zombie.body, rocket.body) < zombie.radius + 9);
+      const hit = this.enemies.zombies.some(zombie => distanceBetween(zombie.body, rocket.body) < zombie.radius + C.ROCKET_HIT_RADIUS);
       const outside = rocket.body.x < C.WORLD.left || rocket.body.x > C.WORLD.right || rocket.body.y < C.WORLD.top || rocket.body.y > C.WORLD.bottom;
       if (!hit && !outside && rocket.life > 0) continue;
       this.explode(rocket.body.x, rocket.body.y, rocket.radius, rocket.damage, rocket.color);
@@ -165,9 +169,9 @@ export class Weapons {
     }
   }
 
-  explode(x: number, y: number, radius = this.blastRadius, damage = C.ROCKET_DAMAGE, color = 0xffd36a): void {
-    const flash = this.scene.add.circle(x, y, radius, color, 0.2).setStrokeStyle(3, color).setDepth(4).addToDisplayList(this.world);
-    this.scene.tweens.add({ targets: flash, alpha: 0, scale: 1.18, duration: 230, onComplete: () => flash.destroy() });
+  explode(x: number, y: number, radius = this.blastRadius, damage = C.ROCKET_DAMAGE, color = C.ROCKET_COLOR): void {
+    const flash = this.scene.add.circle(x, y, radius, color, C.EXPLOSION_EFFECT.alpha).setStrokeStyle(3, color).setDepth(4).addToDisplayList(this.world);
+    this.scene.tweens.add({ targets: flash, alpha: 0, scale: C.EXPLOSION_EFFECT.scale, duration: C.EXPLOSION_EFFECT.duration, onComplete: () => flash.destroy() });
     for (let i = this.enemies.zombies.length - 1; i >= 0; i -= 1) {
       const zombie = this.enemies.zombies[i];
       if (Phaser.Math.Distance.Between(x, y, zombie.body.x, zombie.body.y) > radius + zombie.radius) continue;
@@ -180,7 +184,7 @@ export class Weapons {
     return {
       shotCooldown: Math.max(C.MIN_SHOT_COOLDOWN, C.SHOT_COOLDOWN * C.RELOAD_UPGRADE_FACTOR ** upgrades),
       blastRadius: C.BLAST_RADIUS + C.BLAST_RADIUS_UPGRADE * upgrades,
-      salvoRockets: Math.min(C.MAX_SALVO_ROCKETS, 1 + Math.floor(upgrades / C.LEVELS_PER_EXTRA_ROCKET)),
+      salvoRockets: Math.min(C.MAX_SALVO_ROCKETS, C.BASE_SALVO_ROCKETS + Math.floor(upgrades / C.LEVELS_PER_EXTRA_ROCKET)),
     };
   }
 
@@ -208,7 +212,7 @@ export class Weapons {
     }
   }
 
-  refreshImmortalSkin(): void {
+  private refreshImmortalSkin(): void {
     const potato = this.immortalWeapons.has('bazooka');
     this.player.bazooka.removeAll(true);
     this.player.bazooka.add(potato ? [
@@ -226,12 +230,12 @@ export class Weapons {
     this.aura?.setFillStyle(adam ? 0xffd36a : 0xbe8bff, 0.1).setStrokeStyle(2, adam ? 0xffdf6a : 0xd8baff, 0.7);
   }
 
-  updateAdamEffects(seconds: number): void {
+  private updateAdamEffects(seconds: number): void {
     if (!this.immortalWeapons.has('lux')) return;
     const { radius } = this.luxStats(this.luxLevel);
     const g = this.immortalEffects.clear().lineStyle(2, 0xffd36a, 0.65);
-    for (let i = 0; i < 12; i += 1) {
-      const angle = this.elapsed * 0.8 + i * Math.PI / 6;
+    for (let i = 0; i < C.ADAM_EFFECT.sparkCount; i += 1) {
+      const angle = this.elapsed * C.ADAM_EFFECT.rotationSpeed + i * Math.PI * 2 / C.ADAM_EFFECT.sparkCount;
       const x = this.player.x + Math.cos(angle) * radius;
       const y = this.player.y + Math.sin(angle) * radius;
       g.lineBetween(x - 4, y, x + 4, y).lineBetween(x, y - 4, x, y + 4);
@@ -244,7 +248,7 @@ export class Weapons {
     const beam = this.scene.add.graphics().setDepth(4).addToDisplayList(this.world);
     beam.lineStyle(C.ADAM_BEAM_WIDTH, 0xffd36a, 0.28).lineBetween(this.player.x, this.player.y, endX, endY)
       .lineStyle(7, 0xfff1b1, 0.9).lineBetween(this.player.x, this.player.y, endX, endY);
-    this.scene.tweens.add({ targets: beam, alpha: 0, duration: 350, onComplete: () => beam.destroy() });
+    this.scene.tweens.add({ targets: beam, alpha: 0, duration: C.ADAM_EFFECT.beamDuration, onComplete: () => beam.destroy() });
     for (let i = this.enemies.zombies.length - 1; i >= 0; i -= 1) {
       const zombie = this.enemies.zombies[i];
       const dx = zombie.body.x - this.player.x; const dy = zombie.body.y - this.player.y;
@@ -277,8 +281,7 @@ export class Weapons {
   }
 
   weaponName(weapon: WeaponChoice): string {
-    if (this.immortalWeapons.has(weapon)) return weapon === 'bazooka' ? 'КАРТОШКАМЁТ' : weapon === 'djigan' ? 'ТИМАТИ' : 'TRUE ADAM';
-    return weapon === 'bazooka' ? 'БАЗУКА' : weapon === 'djigan' ? 'ДЖИГАН' : 'ЛУКСМАКСИНГ';
+    return this.immortalWeapons.has(weapon) ? C.IMMORTAL_NAMES[weapon] : C.WEAPON_NAMES[weapon];
   }
 
   hasWeapons(): boolean {

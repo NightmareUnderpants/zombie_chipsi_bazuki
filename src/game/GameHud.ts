@@ -8,26 +8,42 @@ import type { Weapons } from './Weapons';
 import type { Drone } from './Drone';
 import type { MapObjects } from './MapObjects';
 
-export interface HudStats { state: State; score: number; kills: number; elapsed: number; bestScore: number; level: number; experience: number; nextLevelXp: number }
-interface HudHooks { stats(): HudStats; togglePause(): void; restart(): void; interact(): void; crystal(): void }
+export interface HudStats {
+  state: State;
+  phase: 1 | 2;
+  score: number;
+  kills: number;
+  elapsed: number;
+  bestScore: number;
+  level: number;
+  experience: number;
+  nextLevelXp: number;
+}
+interface HudHooks {
+  stats(): HudStats;
+  togglePause(): void;
+  restart(): void;
+  interact(): void;
+  crystal(): void;
+}
 
 export class GameHud {
-  hud!: Phaser.GameObjects.Text;
+  private hud!: Phaser.GameObjects.Text;
   healthBar!: Phaser.GameObjects.Graphics;
-  reloadBar!: Phaser.GameObjects.Graphics;
-  levelText!: Phaser.GameObjects.Text;
-  statusText!: Phaser.GameObjects.Text;
-  aceAnnouncement!: Phaser.GameObjects.Container;
+  private reloadBar!: Phaser.GameObjects.Graphics;
+  private levelText!: Phaser.GameObjects.Text;
+  private statusText!: Phaser.GameObjects.Text;
+  private aceAnnouncement!: Phaser.GameObjects.Container;
   upgraderInteract!: Phaser.GameObjects.Container;
-  interactLabel!: Phaser.GameObjects.Text;
+  private interactLabel!: Phaser.GameObjects.Text;
   crystalInteract!: Phaser.GameObjects.Container;
-  objectiveIndicators: ObjectiveIndicator[] = [];
+  private objectiveIndicators: ObjectiveIndicator[] = [];
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     private readonly ui: Phaser.GameObjects.Layer, readonly player: Player, readonly weapons: Weapons,
     readonly drone: Drone, readonly map: MapObjects, private readonly hooks: HudHooks) { this.drawArena(); this.createHud(); }
   private get state(): State { return this.hooks.stats().state; }
-  drawArena(): void {
+  private drawArena(): void {
     this.scene.add.text(C.UI_WIDTH / 2, 16, 'ЗОМБИ, ЧИПСЫ, БАЗУКИ', {
       resolution: C.UI_SCALE, fontFamily: 'system-ui, sans-serif', fontSize: '24px', fontStyle: 'bold', color: C.COLORS.cream,
     }).setOrigin(0.5, 0).addToDisplayList(this.ui);
@@ -63,7 +79,7 @@ export class GameHud {
     bindButton(restart, () => this.hooks.restart());
   }
 
-  createHud(): void {
+  private createHud(): void {
     this.hud = this.scene.add.text(16, 52, '', {
       resolution: C.UI_SCALE, fontFamily: 'system-ui, sans-serif', fontSize: '17px', color: C.COLORS.cream, lineSpacing: 4,
     }).addToDisplayList(this.ui);
@@ -103,7 +119,18 @@ export class GameHud {
     this.scene.tweens.killTweensOf(this.aceAnnouncement);
     this.aceAnnouncement.setVisible(true).setAlpha(1).setScale(1);
     this.scene.tweens.add({ targets: this.aceAnnouncement, alpha: 0, delay: C.ACE_ANNOUNCEMENT_DURATION,
-      duration: 250, onComplete: () => this.aceAnnouncement.setVisible(false) });
+      duration: C.ANNOUNCEMENT_FADE_DURATION, onComplete: () => this.aceAnnouncement.setVisible(false) });
+  }
+
+  showPhaseTwoAnnouncement(): void {
+    const banner = this.scene.add.text(C.UI_WIDTH / 2, C.ARENA.top + 100,
+      'ФАЗА 2\nМЕГА ЗОМБАКИ ВЫХОДЯТ НА ОХОТУ', {
+        resolution: C.UI_SCALE, fontFamily: 'system-ui, sans-serif', fontSize: '26px',
+        fontStyle: 'bold', color: C.COLORS.yellow, align: 'center',
+        stroke: '#15271e', strokeThickness: 6, wordWrap: { width: 420 },
+      }).setOrigin(0.5).setName('phase-announcement').setDepth(9).addToDisplayList(this.ui);
+    this.scene.tweens.add({ targets: banner, alpha: 0, delay: C.PHASE_ANNOUNCEMENT_DURATION,
+      duration: C.ANNOUNCEMENT_FADE_DURATION, onComplete: () => banner.destroy() });
   }
 
   updateInteractionPrompt(): void {
@@ -119,7 +146,7 @@ export class GameHud {
     this.crystalInteract.setVisible(this.state === 'playing' && this.map.nearbyPowerCrystal() !== undefined);
     this.updateObjectiveIndicators();
     this.statusText.setText(this.map.helper ? `${this.map.helperName(this.map.helper.kind)} · ${this.map.helperEffect(this.map.helper.kind)} · ${Math.ceil(this.map.helper.remaining)} с`
-      : this.player.playerSlowed ? 'ВАМПИР: ЗАМЕДЛЕНИЕ И ВЫСАСЫВАНИЕ ХП' : '');
+      : this.player.playerSlowed ? 'ВАМПИР: ЗАМЕДЛЕНИЕ И ВЫСАСЫВАНИЕ ХП' : `ФАЗА ${stats.phase}`);
     this.levelText.setText(`УР. ${stats.level} · XP ${stats.experience}/${stats.nextLevelXp} · Б ${this.weapons.bazookaLevel || '—'}${this.weapons.immortalWeapons.has('bazooka') ? '★' : ''} · Д ${this.weapons.companionLevel || '—'}${this.weapons.immortalWeapons.has('djigan') ? '★' : ''} · А ${this.weapons.luxLevel || '—'}${this.weapons.immortalWeapons.has('lux') ? '★' : ''}`);
     this.healthBar.clear();
     for (let i = 0; i < C.MAX_HEALTH; i += 1) {
@@ -130,7 +157,7 @@ export class GameHud {
       ? 172 * Phaser.Math.Clamp(1 - this.weapons.reload / this.weapons.shotCooldown, 0, 1) : 0, 5);
   }
 
-  updateObjectiveIndicators(): void {
+  private updateObjectiveIndicators(): void {
     this.objectiveIndicators.forEach(indicator => indicator.body.setVisible(false));
     if (this.state !== 'playing') return;
     const targets = [
@@ -166,7 +193,7 @@ export class GameHud {
     }
   }
 
-  createObjectiveIndicator(): ObjectiveIndicator {
+  private createObjectiveIndicator(): ObjectiveIndicator {
     const arrow = this.scene.add.triangle(0, 0, 0, 0, 0, 12, 14, 6, 0xffd36a).setStrokeStyle(1, 0x15271e);
     const label = this.scene.add.text(0, 14, '', { resolution: C.UI_SCALE, fontFamily: 'system-ui', fontSize: '10px',
       fontStyle: 'bold', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5);

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import * as C from './gameConfig';
-import type { Ace, ZombieKind } from './types';
+import type { Ace, EnemyKind } from './types';
 
 export class Enemy {
   readonly body: Phaser.GameObjects.Container;
@@ -18,7 +18,7 @@ export class Enemy {
   attack?: { marker: Phaser.GameObjects.Arc; remaining: number };
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
-    x: number, y: number, public readonly kind: ZombieKind, difficulty: number, vipNumber = 1) {
+    x: number, y: number, public readonly kind: EnemyKind, difficulty: number, vipNumber = 1) {
     const vampire = kind === 'vampire';
     const vip = kind === 'vip';
     const mega = kind === 'mega';
@@ -30,7 +30,7 @@ export class Enemy {
       this.scene.add.rectangle(0, 12, 29, 25, 0x346a92), this.scene.add.circle(0, -7, 17, 0xd7b18e),
       this.scene.add.ellipse(0, -20, 32, 10, 0x655043),
       this.scene.add.rectangle(-6, -8, 5, 3, 0x253c43), this.scene.add.rectangle(6, -8, 5, 3, 0x253c43),
-      this.scene.add.text(0, -37, 'СТАЛИН · ХИЛ', { resolution: C.UI_SCALE, fontFamily: 'system-ui', fontSize: '11px',
+      this.scene.add.text(0, -37, `${C.STALIN_NAME.toUpperCase()} · ХИЛ`, { resolution: C.UI_SCALE, fontFamily: 'system-ui', fontSize: '11px',
         fontStyle: 'bold', color: '#72edaf', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5, 1),
     ] : chair ? [
       this.scene.add.ellipse(0, 27, 62, 18, 0x101f18, 0.5),
@@ -76,7 +76,7 @@ export class Enemy {
       this.scene.add.rectangle(-5, -5, 4, 4, 0x17261d),
       this.scene.add.rectangle(5, -5, 4, 4, 0x17261d),
       this.scene.add.rectangle(2, 3, 8, 3, 0x17261d),
-    ]).setName(healer ? 'Сталин' : chair ? C.CHAIR_NAME : mega ? C.MEGA_NAME : vip ? C.VIP_NAME : vampire ? C.VAMPIRE_NAME : 'Зомби').setDepth(2).addToDisplayList(this.world);
+    ]).setName(healer ? C.STALIN_NAME : chair ? C.CHAIR_NAME : mega ? C.MEGA_NAME : vip ? C.VIP_NAME : vampire ? C.VAMPIRE_NAME : 'Зомби').setDepth(2).addToDisplayList(this.world);
     const health = healer ? C.STALIN_HEALTH : chair ? C.CHAIR_HEALTH : mega ? C.MEGA_HEALTH : vip ? C.VIP_HEALTH * power : vampire ? C.VAMPIRE_HEALTH : C.ZOMBIE_HEALTH;
 
     this.body = body; this.health = health; this.maxHealth = health; this.power = power;

@@ -8,14 +8,14 @@ import type { Drone } from './Drone';
 import type { Upgrader } from './Upgrader';
 
 export class Controls {
-  cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   keys!: Keys;
-  joystickBase!: Phaser.GameObjects.Arc;
-  joystickKnob!: Phaser.GameObjects.Arc;
-  joystickPointerId: number | null = null;
-  joystickDirection = new Phaser.Math.Vector2();
+  private joystickBase!: Phaser.GameObjects.Arc;
+  private joystickKnob!: Phaser.GameObjects.Arc;
+  private joystickPointerId: number | null = null;
+  private joystickDirection = new Phaser.Math.Vector2();
   aceSwipe?: AceSwipe;
-  aceSwipeTrail!: Phaser.GameObjects.Graphics;
+  private aceSwipeTrail!: Phaser.GameObjects.Graphics;
   private readonly movement = new Phaser.Math.Vector2();
   constructor(private readonly scene: Phaser.Scene, private readonly ui: Phaser.GameObjects.Layer,
     readonly enemies: EnemySystem, readonly drone: Drone, readonly upgradeStation: Upgrader, private readonly getState: () => State) { this.createControls(); }
@@ -33,7 +33,7 @@ export class Controls {
     }
     return this.movement.set(dx, dy);
   }
-  createControls(): void {
+  private createControls(): void {
     if (!this.scene.input.keyboard) throw new Error('Keyboard input is unavailable.');
     this.cursors = this.scene.input.keyboard.createCursorKeys();
     this.keys = this.scene.input.keyboard.addKeys(C.KEY_BINDINGS) as Keys;
@@ -64,7 +64,7 @@ export class Controls {
     this.scene.input.on(Phaser.Input.Events.GAME_OUT, this.stopPointerControls, this);
   }
 
-  handlePointerDown(pointer: Phaser.Input.Pointer): void {
+  private handlePointerDown(pointer: Phaser.Input.Pointer): void {
     if (this.state !== 'playing' || !isPointerPressed(pointer)) return;
     if (this.drone.droneAiming) {
       if (this.drone.droneAimPointerId === null && pointerInArena(pointer)) {
@@ -86,7 +86,7 @@ export class Controls {
     this.startJoystick(pointer);
   }
 
-  aceScreenBounds(ace: Ace): Phaser.Geom.Rectangle {
+  private aceScreenBounds(ace: Ace): Phaser.Geom.Rectangle {
     // Карта живёт на большой карте; жест и его след — в неподвижном интерфейсе.
     const point = this.scene.cameras.main.matrixCombined.transformPoint(ace.card.x, ace.card.y);
     return new Phaser.Geom.Rectangle(point.x / C.UI_SCALE - C.ACE_CARD_WIDTH / 2 - C.ACE_HIT_PADDING,
@@ -94,7 +94,7 @@ export class Controls {
       C.ACE_CARD_WIDTH + C.ACE_HIT_PADDING * 2, C.ACE_CARD_HEIGHT + C.ACE_HIT_PADDING * 2);
   }
 
-  handlePointerMove(pointer: Phaser.Input.Pointer): void {
+  private handlePointerMove(pointer: Phaser.Input.Pointer): void {
     if (this.drone.droneAiming) {
       if (pointer.id === this.drone.droneAimPointerId && isPointerPressed(pointer)) this.drone.updateDroneTarget(pointer);
       return;
@@ -109,7 +109,7 @@ export class Controls {
     this.updateAceSwipe(pointer);
   }
 
-  updateAceSwipe(pointer: Phaser.Input.Pointer): void {
+  private updateAceSwipe(pointer: Phaser.Input.Pointer): void {
     const swipe = this.aceSwipe;
     if (!swipe || pointer.id !== swipe.pointerId || this.state !== 'playing') return;
     const x = pointer.x / C.UI_SCALE;
@@ -141,7 +141,7 @@ export class Controls {
     this.cancelAceSwipe();
   }
 
-  startJoystick(pointer: Phaser.Input.Pointer): void {
+  private startJoystick(pointer: Phaser.Input.Pointer): void {
     const x = pointer.x / C.UI_SCALE;
     const y = pointer.y / C.UI_SCALE;
     if (this.state !== 'playing' || this.joystickPointerId !== null || !isPointerPressed(pointer)
@@ -153,7 +153,7 @@ export class Controls {
     this.joystickDirection.set(0, 0);
   }
 
-  updateJoystick(pointer: Phaser.Input.Pointer): void {
+  private updateJoystick(pointer: Phaser.Input.Pointer): void {
     if (pointer.id !== this.joystickPointerId) return;
     if (!isPointerPressed(pointer)) { this.stopJoystick(); return; }
     const dx = pointer.x / C.UI_SCALE - this.joystickBase.x;
@@ -167,7 +167,7 @@ export class Controls {
     this.joystickDirection.set(dx / length * strength, dy / length * strength);
   }
 
-  stopJoystick(): void {
+  private stopJoystick(): void {
     this.joystickPointerId = null;
     this.joystickDirection.set(0, 0);
     this.joystickBase.setVisible(false);

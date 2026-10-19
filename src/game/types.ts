@@ -1,10 +1,10 @@
+import type { Enemy } from './Enemy';
 import type Phaser from 'phaser';
-import type { Enemy as Zombie } from './Enemy';
 
 export type Keys = Record<'up' | 'down' | 'left' | 'right' | 'start' | 'restart' | 'pause' | 'escape' | 'interact' | 'upgrade1' | 'upgrade2' | 'upgrade3', Phaser.Input.Keyboard.Key>;
 export type Ace = { card: Phaser.GameObjects.Container; shield: Phaser.GameObjects.Arc; health: number };
-export type ZombieKind = 'normal' | 'vampire' | 'vip' | 'mega' | 'chair' | 'healer';
-export type AceSwipe = { zombie: Zombie; pointerId: number; startX: number; startY: number; lastX: number; lastY: number;
+export type EnemyKind = 'normal' | 'vampire' | 'vip' | 'mega' | 'chair' | 'healer';
+export type AceSwipe = { zombie: Enemy; pointerId: number; startX: number; startY: number; lastX: number; lastY: number;
   travel: number; bounds: Phaser.Geom.Rectangle };
 export type Rocket = { body: Phaser.GameObjects.Container; vx: number; vy: number; life: number; radius: number; damage: number; color: number };
 export type Bullet = { body: Phaser.GameObjects.Arc; vx: number; vy: number; life: number; damage: number };

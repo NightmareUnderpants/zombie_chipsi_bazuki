@@ -2,22 +2,31 @@ import Phaser from 'phaser';
 import * as C from './gameConfig';
 import { distanceBetween, floatText } from './utils';
 import type { State } from './types';
-import type { Enemy as Zombie } from './Enemy';
 import { Enemy } from './Enemy';
-import type { ZombieKind } from './types';
+import type { EnemyKind } from './types';
 import type { Player } from './Player';
 import type { MapObjects } from './MapObjects';
 
-interface EnemyHooks { state(): State; elapsed(): number; hurtPlayer(damage: number, label: string): boolean; onKill(): void; onAceTorn(): void; onAceRemoved(enemy: Enemy): void }
+interface EnemyHooks {
+  state(): State;
+  elapsed(): number;
+  hurtPlayer(damage: number, label: string): boolean;
+  onKill(): void;
+  onAceTorn(): void;
+  onAceRemoved(enemy: Enemy): void;
+  onPhaseTwo(): void;
+}
 
 export class EnemySystem {
-  drainLinks!: Phaser.GameObjects.Graphics;
-  vipCount = 0;
-  nextVipAt = C.VIP_FIRST_SECONDS;
-  nextChairAt = 0;
-  nextAceAt = C.ACE_FIRST_SPAWN_SECONDS;
-  zombies: Zombie[] = [];
-  spawnIn = C.INITIAL_SPAWN_DELAY;
+  private drainLinks!: Phaser.GameObjects.Graphics;
+  private vipCount = 0;
+  private openingVip?: Enemy;
+  private phaseTwo = false;
+  private nextVipAt = C.VIP_FIRST_SECONDS;
+  private nextChairAt = 0;
+  private nextAceAt = C.ACE_FIRST_SPAWN_SECONDS;
+  zombies: Enemy[] = [];
+  private spawnIn = C.INITIAL_SPAWN_DELAY;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     readonly player: Player, readonly map: MapObjects, private readonly hooks: EnemyHooks) {
@@ -25,8 +34,9 @@ export class EnemySystem {
     this.drainLinks = scene.add.graphics().setDepth(4).addToDisplayList(world);
   }
   private get state(): State { return this.hooks.state(); }
+  get phase(): 1 | 2 { return this.phaseTwo ? 2 : 1; }
   private get elapsed(): number { return this.hooks.elapsed(); }
-  createZombie(x: number, y: number, kind: ZombieKind): Enemy { return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount); }
+  private createZombie(x: number, y: number, kind: EnemyKind): Enemy { return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount); }
   updateEvents(): void {
     if (this.elapsed >= this.nextVipAt) this.spawnVip();
     if (this.elapsed >= this.nextChairAt) this.spawnChair();
@@ -35,7 +45,7 @@ export class EnemySystem {
     this.spawnIn -= seconds;
     if (this.spawnIn <= 0) { this.spawnZombie(); this.spawnIn = this.spawnInterval(); }
   }
-  spawnZombie(): void {
+  private spawnZombie(): void {
     if (this.zombies.length >= this.enemyLimit()) return;
     const view = this.scene.cameras.main.worldView;
     const xAlong = Phaser.Math.Between(Math.ceil(view.left), Math.floor(view.right));
@@ -53,7 +63,7 @@ export class EnemySystem {
     // Появление за текущим обзором работает и в центре карты, и у её границ.
     const roll = Math.random();
     const vampireChance = this.vampireSpawnChance();
-    const megaChance = this.elapsed >= C.MEGA_FIRST_SPAWN_SECONDS ? C.MEGA_SPAWN_CHANCE : 0;
+    const megaChance = this.phaseTwo ? C.MEGA_SPAWN_CHANCE : 0;
     const healer = this.elapsed >= C.STALIN_FIRST_SECONDS
       && this.zombies.filter(zombie => zombie.kind === 'healer').length < C.MAX_HEALERS
       && roll >= vampireChance + megaChance
@@ -61,14 +71,14 @@ export class EnemySystem {
     const vampire = this.elapsed >= C.VAMPIRE_FIRST_SPAWN_SECONDS
       && this.zombies.filter(zombie => zombie.kind === 'vampire').length < C.MAX_VAMPIRES
       && roll < vampireChance;
-    const mega = this.elapsed >= C.MEGA_FIRST_SPAWN_SECONDS
+    const mega = this.phaseTwo
       && this.zombies.filter(zombie => zombie.kind === 'mega').length < C.MAX_MEGA_ZOMBIES
       && roll >= vampireChance && roll < vampireChance + megaChance;
     this.zombies.push(this.createZombie(x, y, healer ? 'healer' : vampire ? 'vampire' : mega ? 'mega' : 'normal'));
     this.trySpawnAce();
   }
 
-  spawnChair(): void {
+  private spawnChair(): void {
     this.nextChairAt = this.elapsed + Phaser.Math.Between(C.CHAIR_SPAWN_MIN, C.CHAIR_SPAWN_MAX);
     if (this.zombies.length >= this.enemyLimit() || this.zombies.filter(zombie => zombie.kind === 'chair').length >= C.MAX_CHAIRS) return;
     const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
@@ -80,7 +90,7 @@ export class EnemySystem {
     this.zombies.push(this.createZombie(x, y, 'chair'));
   }
 
-  spawnVip(): void {
+  private spawnVip(): void {
     this.vipCount += 1;
     this.nextVipAt += C.VIP_SPAWN_SECONDS;
     if (this.zombies.length >= this.enemyLimit()) {
@@ -96,11 +106,13 @@ export class EnemySystem {
       x = this.player.x + (this.player.x < C.WORLD.right / 2 ? C.VIP_SPAWN_DISTANCE : -C.VIP_SPAWN_DISTANCE);
       y = Phaser.Math.Clamp(this.player.y, C.WORLD.top + C.VIP_RADIUS, C.WORLD.bottom - C.VIP_RADIUS);
     }
-    this.zombies.push(this.createZombie(x, y, 'vip'));
+    const vip = this.createZombie(x, y, 'vip');
+    this.zombies.push(vip);
+    if (this.vipCount === 1) this.openingVip = vip;
     floatText(this.scene, this.world, this.player.x, this.player.y - 60, `VIP: ${C.VIP_NAME}!`, '#ff9b86');
   }
 
-  trySpawnAce(): void {
+  private trySpawnAce(): void {
     if (this.elapsed < this.nextAceAt || this.zombies.filter(zombie => zombie.ace).length >= C.MAX_ACTIVE_ACES
       || Math.random() >= C.ACE_SPAWN_CHANCE) return;
     // Карта появляется над уже вошедшим на арену зомби, чтобы её сразу можно было увидеть и порвать.
@@ -114,7 +126,7 @@ export class EnemySystem {
     this.nextAceAt = this.elapsed + C.ACE_SPAWN_COOLDOWN;
   }
 
-  addAce(zombie: Zombie): void {
+  private addAce(zombie: Enemy): void {
     if (zombie.ace || (zombie.kind !== 'normal' && zombie.kind !== 'vampire')) return;
     const card = this.scene.add.container(0, 0, [
       this.scene.add.rectangle(0, 0, C.ACE_CARD_WIDTH + C.ACE_HIT_PADDING * 2, C.ACE_CARD_HEIGHT + C.ACE_HIT_PADDING * 2,
@@ -133,7 +145,7 @@ export class EnemySystem {
     floatText(this.scene, this.world, card.x, card.y - 45, 'ТУЗ! Порви по диагонали', '#b9d9ff');
   }
 
-  updateAcePosition(zombie: Zombie): void {
+  private updateAcePosition(zombie: Enemy): void {
     if (!zombie.ace) return;
     zombie.ace.shield.setPosition(zombie.body.x, zombie.body.y);
     zombie.ace.card.setPosition(
@@ -141,7 +153,7 @@ export class EnemySystem {
       Math.max(C.WORLD.top + C.ACE_CARD_HEIGHT / 2, zombie.body.y - C.ACE_CARD_OFFSET));
   }
 
-  tearAce(zombie: Zombie): void {
+  tearAce(zombie: Enemy): void {
     if (!zombie.ace) return;
     const { card } = zombie.ace;
     const halfWidth = C.ACE_CARD_WIDTH / 2;
@@ -155,15 +167,15 @@ export class EnemySystem {
       const vertices = points.map(point => new Phaser.Math.Vector2(point.x, point.y));
       fragment.fillStyle(0xf3edda).fillPoints(vertices, true);
       fragment.lineStyle(2, 0x8bbcff).strokePoints(vertices, true);
-      this.scene.tweens.add({ targets: fragment, x: card.x + side * 24, y: card.y - side * 20,
-        rotation: side * 0.3, alpha: 0, duration: 320, onComplete: () => fragment.destroy() });
+      this.scene.tweens.add({ targets: fragment, x: card.x + side * C.ACE_TEAR_EFFECT.x, y: card.y - side * C.ACE_TEAR_EFFECT.y,
+        rotation: side * C.ACE_TEAR_EFFECT.rotation, alpha: 0, duration: C.ACE_TEAR_EFFECT.duration, onComplete: () => fragment.destroy() });
     }
     floatText(this.scene, this.world, card.x, card.y - 32, 'Туз порван!', '#b9d9ff');
     this.hooks.onAceTorn();
     this.removeAce(zombie);
   }
 
-  removeAce(zombie: Zombie): void {
+  private removeAce(zombie: Enemy): void {
     if (!zombie.ace) return;
     this.hooks.onAceRemoved(zombie);
     this.scene.tweens.killTweensOf(zombie.ace.shield);
@@ -204,7 +216,10 @@ export class EnemySystem {
               .setStrokeStyle(3, 0xff715c, 0.85).setDepth(1.5).addToDisplayList(this.world) };
         }
       }
-      else this.hooks.hurtPlayer(1, zombie.kind === 'chair' ? 'Стул: −1 здоровье' : '−1 здоровье');
+      else {
+        const damage = zombie.kind === 'chair' ? C.CHAIR_CONTACT_DAMAGE : C.ZOMBIE_CONTACT_DAMAGE;
+        this.hooks.hurtPlayer(damage, zombie.kind === 'chair' ? `Стул: −${damage} здоровье` : `−${damage} здоровье`);
+      }
       if (this.state !== 'playing') return;
     }
     this.refreshVampireDrain();
@@ -213,13 +228,13 @@ export class EnemySystem {
     }
   }
 
-  enemyAttackStats(kind: ZombieKind): { radius: number; windup: number; cooldown: number; damage: number } {
+  private enemyAttackStats(kind: EnemyKind): { radius: number; windup: number; cooldown: number; damage: number } {
     return kind === 'mega'
       ? { radius: C.MEGA_ATTACK_RADIUS, windup: C.MEGA_ATTACK_WINDUP, cooldown: C.MEGA_ATTACK_COOLDOWN, damage: C.MEGA_ATTACK_DAMAGE }
       : { radius: C.VIP_ATTACK_RADIUS, windup: C.VIP_ATTACK_WINDUP, cooldown: C.VIP_ATTACK_COOLDOWN, damage: C.VIP_ATTACK_DAMAGE };
   }
 
-  updateEnemyAttack(zombie: Zombie, seconds: number): void {
+  private updateEnemyAttack(zombie: Enemy, seconds: number): void {
     const attack = zombie.attack;
     if (!attack) return;
     const stats = this.enemyAttackStats(zombie.kind);
@@ -230,7 +245,7 @@ export class EnemySystem {
     attack.marker.destroy(); zombie.attack = undefined; zombie.attackIn = stats.cooldown;
     const flash = this.scene.add.circle(x, y, stats.radius, 0xff4d3d, 0.3)
       .setStrokeStyle(3, 0xff9b86).setDepth(4).addToDisplayList(this.world);
-    this.scene.tweens.add({ targets: flash, alpha: 0, duration: 250, onComplete: () => flash.destroy() });
+    this.scene.tweens.add({ targets: flash, alpha: 0, duration: C.ENEMY_ATTACK_FLASH_DURATION, onComplete: () => flash.destroy() });
     if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) <= stats.radius + C.PLAYER_RADIUS) {
       const damage = stats.damage * (zombie.power ?? 1);
       this.hooks.hurtPlayer(damage, `${zombie.kind === 'mega' ? C.MEGA_NAME : 'VIP'}: удар −${damage} ХП`);
@@ -259,27 +274,33 @@ export class EnemySystem {
       zombie.ace.health -= absorbed; damage -= absorbed;
       const shield = zombie.ace.shield;
       this.scene.tweens.killTweensOf(shield);
-      shield.setScale(1.12).setAlpha(1);
-      this.scene.tweens.add({ targets: shield, scale: 1, alpha: 0.7, duration: 180 });
+      shield.setScale(C.SHIELD_HIT_EFFECT.scale).setAlpha(1);
+      this.scene.tweens.add({ targets: shield, scale: 1, alpha: C.SHIELD_HIT_EFFECT.alpha, duration: C.SHIELD_HIT_EFFECT.duration });
       if (zombie.ace.health <= 0) this.removeAce(zombie);
     }
     zombie.health -= damage;
     zombie.updateHealthBar();
     if (zombie.health > 0) {
       this.scene.tweens.killTweensOf(zombie.body);
-      zombie.body.setAlpha(0.65);
-      this.scene.tweens.add({ targets: zombie.body, alpha: 1, duration: 150 });
+      zombie.body.setAlpha(C.ENEMY_HIT_EFFECT.alpha);
+      this.scene.tweens.add({ targets: zombie.body, alpha: 1, duration: C.ENEMY_HIT_EFFECT.duration });
       return;
     }
     const xp = zombie.kind === 'mega' ? C.MEGA_XP : zombie.kind === 'vampire' ? C.VAMPIRE_XP
-      : zombie.kind === 'healer' ? C.STALIN_XP : zombie.kind === 'vip' ? C.VIP_XP : 1;
+      : zombie.kind === 'healer' ? C.STALIN_XP : zombie.kind === 'vip' ? C.VIP_XP
+      : zombie.kind === 'chair' ? C.CHAIR_XP : C.ZOMBIE_XP;
     this.map.dropChips(zombie.body.x, zombie.body.y, xp);
     if (zombie.kind === 'vip') this.map.dropPowerCrystal(zombie.body.x, zombie.body.y);
+    if (zombie === this.openingVip) {
+      this.openingVip = undefined;
+      this.phaseTwo = true;
+      this.hooks.onPhaseTwo();
+    }
     this.hooks.onKill();
     this.removeZombie(index);
   }
 
-  removeZombie(index: number): void {
+  private removeZombie(index: number): void {
     const zombie = this.zombies[index];
     if (!zombie) return;
     this.removeAce(zombie);
@@ -287,16 +308,16 @@ export class EnemySystem {
     this.refreshVampireDrain();
   }
 
-  updateHealer(zombie: Zombie, seconds: number): void {
+  private updateHealer(zombie: Enemy, seconds: number): void {
     const distance = distanceBetween(zombie.body, this.player);
     const allies = this.zombies.filter(ally => ally !== zombie && ally.kind !== 'healer');
-    const nearest = allies.reduce<Zombie | undefined>((best, ally) => !best
+    const nearest = allies.reduce<Enemy | undefined>((best, ally) => !best
       || distanceBetween(ally.body, zombie.body) < distanceBetween(best.body, zombie.body) ? ally : best, undefined);
     const target = new Phaser.Math.Vector2();
     if (distance < C.STALIN_KEEP_DISTANCE) {
       target.set(zombie.body.x - this.player.x, zombie.body.y - this.player.y);
       if (target.lengthSq() === 0) target.set(1, 0);
-    } else if (nearest && distanceBetween(nearest.body, zombie.body) > C.STALIN_HEAL_RADIUS * 0.6) {
+    } else if (nearest && distanceBetween(nearest.body, zombie.body) > C.STALIN_HEAL_RADIUS * C.STALIN_ALLY_APPROACH_FACTOR) {
       target.set(nearest.body.x - zombie.body.x, nearest.body.y - zombie.body.y);
     }
     if (target.lengthSq() > 0) {
@@ -315,29 +336,29 @@ export class EnemySystem {
       if (ally === zombie) continue;
       if (distanceBetween(ally.body, zombie.body) > C.STALIN_HEAL_RADIUS || ally.health >= ally.maxHealth) continue;
       ally.health = Math.min(ally.maxHealth, ally.health + C.STALIN_HEAL_AMOUNT);
-      ally.updateHealthBar(); floatText(this.scene, this.world, ally.body.x, ally.body.y - 24, '+ХП', '#72edaf');
+      ally.updateHealthBar(); floatText(this.scene, this.world, ally.body.x, ally.body.y - 24, `+${C.STALIN_HEAL_AMOUNT} ХП`, '#72edaf');
     }
   }
 
-  difficulty(): number {
+  private difficulty(): number {
     return Phaser.Math.Clamp(this.elapsed / C.DIFFICULTY_RAMP_SECONDS, 0, 1);
   }
 
-  spawnInterval(): number {
+  private spawnInterval(): number {
     const minute = Math.floor(this.elapsed / 60);
     return Math.max(C.MIN_SPAWN_INTERVAL, C.SPAWN_INTERVAL / (1 + minute * C.SPAWN_MINUTE_GAIN));
   }
 
-  enemyLimit(): number {
+  private enemyLimit(): number {
     return Math.min(C.MAX_ZOMBIES, C.INITIAL_ENEMY_LIMIT + Math.floor(this.elapsed / 60) * C.ENEMY_LIMIT_PER_MINUTE);
   }
 
-  vampireSpawnChance(): number {
+  private vampireSpawnChance(): number {
     return C.VAMPIRE_SPAWN_CHANCE / (this.elapsed < C.VAMPIRE_EARLY_SECONDS ? C.VAMPIRE_EARLY_SPAWN_FACTOR : 1);
   }
 
-  nearestZombie(origin: Phaser.GameObjects.Container): Zombie | undefined {
-    return this.zombies.reduce<Zombie | undefined>((best, zombie) =>
+  nearestZombie(origin: Phaser.GameObjects.Container): Enemy | undefined {
+    return this.zombies.reduce<Enemy | undefined>((best, zombie) =>
       !best || distanceBetween(zombie.body, origin) < distanceBetween(best.body, origin) ? zombie : best, undefined);
   }
 }
