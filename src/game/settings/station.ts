@@ -1,5 +1,5 @@
-export const UPGRADER_FIRST_SPAWN_MIN = 10;
-export const UPGRADER_FIRST_SPAWN_MAX = 18;
+export const UPGRADER_FIRST_SPAWN_MIN = 30;
+export const UPGRADER_FIRST_SPAWN_MAX = 45;
 export const UPGRADER_SPAWN_MIN = 35;
 export const UPGRADER_SPAWN_MAX = 55;
 export const UPGRADER_SPAWN_DISTANCE_MIN = 150;

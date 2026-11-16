@@ -5,7 +5,7 @@ export const JOYSTICK_KNOB_RADIUS = 20;
 export const JOYSTICK_DEAD_ZONE = 6;
 export const KEY_BINDINGS: Record<keyof Keys, string> = {
   up: 'W', down: 'S', left: 'A', right: 'D', start: 'ENTER',
-  restart: 'R', pause: 'P', escape: 'ESC', interact: 'E',
-  upgrade1: 'ONE', upgrade2: 'TWO', upgrade3: 'THREE',
+  pause: 'P', escape: 'ESC', interact: 'E',
+  upgrade1: 'ONE', upgrade2: 'TWO', upgrade3: 'THREE', upgrade4: 'FOUR',
 };
 export const CAPTURED_KEYS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PLAYER_HIT_EFFECT } from '../settings/effects';
 import { VAMPIRE_SLOW_FACTOR } from '../settings/enemies';
 import { HURT_COOLDOWN, LOW_HEALTH_HURT_COOLDOWN, LOW_HEALTH_THRESHOLD, MAX_HEALTH, PLAYER_RADIUS, PLAYER_SPEED } from '../settings/player';
 import { UI_SCALE } from '../settings/screen';
@@ -12,6 +13,7 @@ export class Player extends Phaser.GameObjects.Container {
   facing = new Phaser.Math.Vector2(1, 0);
   readonly bazooka: Phaser.GameObjects.Container;
   private playerSkin?: Phaser.GameObjects.Container;
+  private hitFlashIn = 0;
 
   constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer) {
     super(scene, (WORLD.left + WORLD.right) / 2, (WORLD.top + WORLD.bottom) / 2, [
@@ -30,6 +32,10 @@ export class Player extends Phaser.GameObjects.Container {
   updateTimers(seconds: number): void {
     this.invulnerable = Math.max(0, this.invulnerable - seconds);
     this.drainIn = Math.max(0, this.drainIn - seconds);
+    if (this.hitFlashIn > 0) {
+      this.hitFlashIn = Math.max(0, this.hitFlashIn - seconds);
+      if (this.hitFlashIn === 0) this.updateBodyColors();
+    }
   }
 
   move(direction: Phaser.Math.Vector2, seconds: number, speedFactor = 1): void {
@@ -44,6 +50,8 @@ export class Player extends Phaser.GameObjects.Container {
     if (this.invulnerable > 0 || this.health <= 0) return false;
     this.health = Math.max(0, this.health - amount);
     this.invulnerable = this.health <= LOW_HEALTH_THRESHOLD ? LOW_HEALTH_HURT_COOLDOWN : HURT_COOLDOWN;
+    this.hitFlashIn = PLAYER_HIT_EFFECT.flashSeconds;
+    this.updateBodyColors();
     return true;
   }
 
@@ -52,15 +60,22 @@ export class Player extends Phaser.GameObjects.Container {
   }
 
   setAdamSkin(adam: boolean): void {
-    (this.getAt(1) as Phaser.GameObjects.Arc).setFillStyle(adam ? 0xffe1aa : 0xf3edda).setStrokeStyle(3, adam ? 0xffd36a : 0x15271e);
-    (this.getAt(2) as Phaser.GameObjects.Rectangle).setFillStyle(adam ? 0xffd36a : 0xda8b50);
     this.playerSkin?.destroy(); this.playerSkin = undefined;
-    if (!adam) return;
+    if (!adam) { this.updateBodyColors(); return; }
     this.playerSkin = this.scene.add.container(0, 0, [
       this.scene.add.ellipse(0, -21, 36, 8, 0xffd36a, 0).setStrokeStyle(2, 0xffd36a),
       this.scene.add.triangle(-11, -14, -8, 6, 0, -10, 8, 6, 0xe3b45b),
       this.scene.add.triangle(11, -14, -8, 6, 0, -10, 8, 6, 0xe3b45b),
       this.scene.add.text(0, -36, 'TRUE ADAM', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold', color: '#ffdf6a', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
     ]); this.add(this.playerSkin);
+    this.updateBodyColors();
+  }
+
+  private updateBodyColors(): void {
+    const adam = this.playerSkin !== undefined;
+    const flash = this.hitFlashIn > 0 ? PLAYER_HIT_EFFECT.flashColor : undefined;
+    (this.getAt(1) as Phaser.GameObjects.Arc).setFillStyle(flash ?? (adam ? 0xffe1aa : 0xf3edda))
+      .setStrokeStyle(3, adam ? 0xffd36a : 0x15271e);
+    (this.getAt(2) as Phaser.GameObjects.Rectangle).setFillStyle(flash ?? (adam ? 0xffd36a : 0xda8b50));
   }
 }

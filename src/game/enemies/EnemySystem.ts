@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ACE_BLAST_COLOR, ACE_BLAST_DAMAGE, ACE_BLAST_RADIUS } from '../settings/ace';
 import { ENEMY_ATTACK_FLASH_DURATION, ENEMY_HIT_EFFECT, SHIELD_HIT_EFFECT } from '../settings/effects';
 import {
   CHAIR_CONTACT_DAMAGE,
@@ -36,6 +37,7 @@ import { distanceBetween } from '../shared/distanceBetween';
 import type { State } from '../run/RunProgress';
 import type { Player } from '../player/Player';
 import type { MapObjects } from '../world/MapObjects';
+import { explode } from '../weapons/explode';
 import type { Enemy, EnemyKind } from './Enemy';
 import { EnemySpawner } from './EnemySpawner';
 import { AceCards } from './AceCards';
@@ -58,7 +60,9 @@ export class EnemySystem {
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     private readonly player: Player, private readonly map: MapObjects, private readonly hooks: EnemyHooks) {
-    this.aces = new AceCards(scene, world, this.zombies, hooks.onAceRemoved);
+    this.aces = new AceCards(scene, world, this.zombies, hooks.onAceRemoved, zombie => {
+      explode(scene, world, this, zombie.body.x, zombie.body.y, ACE_BLAST_RADIUS, ACE_BLAST_DAMAGE, ACE_BLAST_COLOR);
+    });
     this.spawner = new EnemySpawner(scene, world, player, this.zombies, {
       elapsed: hooks.elapsed,
       phase: () => this.phase,
@@ -226,6 +230,7 @@ export class EnemySystem {
       : zombie.kind === 'chair' ? CHAIR_XP : ZOMBIE_XP;
     this.map.pickups.dropChips(zombie.body.x, zombie.body.y, xp);
     if (zombie.kind === 'vip') this.map.pickups.dropPowerCrystal(zombie.body.x, zombie.body.y);
+    this.map.pickups.tryDropMagnet(zombie.body.x, zombie.body.y);
     this.hooks.onKill();
     this.removeZombie(index);
   }

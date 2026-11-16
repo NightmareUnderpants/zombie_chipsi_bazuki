@@ -22,7 +22,8 @@ export class AceCards {
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     private readonly zombies: readonly Enemy[],
-    private readonly onRemoved: (enemy: Enemy) => void) {}
+    private readonly onRemoved: (enemy: Enemy) => void,
+    private readonly onTorn: (enemy: Enemy) => void) {}
 
   trySpawnAce(elapsed: number): void {
     if (elapsed < this.nextAceAt || this.zombies.filter(zombie => zombie.ace).length >= MAX_ACTIVE_ACES
@@ -84,6 +85,7 @@ export class AceCards {
     }
     floatText(this.scene, this.world, card.x, card.y - 32, 'Туз порван!', '#b9d9ff');
     this.removeAce(zombie);
+    this.onTorn(zombie);
   }
 
   removeAce(zombie: Enemy): void {

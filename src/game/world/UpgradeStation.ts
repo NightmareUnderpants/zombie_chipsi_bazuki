@@ -25,12 +25,10 @@ interface StationHooks {
 
 export class UpgradeStation {
   body?: Phaser.GameObjects.Container;
-  private nextUpgraderAt = 0;
+  private nextUpgraderAt = Phaser.Math.Between(UPGRADER_FIRST_SPAWN_MIN, UPGRADER_FIRST_SPAWN_MAX);
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
-    private readonly player: Player, private readonly hooks: StationHooks) {
-    this.nextUpgraderAt = Phaser.Math.Between(UPGRADER_FIRST_SPAWN_MIN, UPGRADER_FIRST_SPAWN_MAX);
-  }
+    private readonly player: Player, private readonly hooks: StationHooks) {}
 
   canUse(): boolean {
     return this.hooks.state() === 'playing' && this.body !== undefined

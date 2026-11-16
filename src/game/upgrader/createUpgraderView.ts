@@ -67,11 +67,11 @@ export function createUpgraderView(scene: Phaser.Scene, ui: Phaser.GameObjects.L
   text(240, 532, 'ТВОИ ПРЕДМЕТЫ', 15, COLORS.muted);
   const items: UpgraderView['items'] = [];
   for (const [index, weapon] of WEAPONS.entries()) {
-    const x = 88 + index * 152;
-    const button = scene.add.rectangle(x, 595, 132, 84, 0x26372d).setStrokeStyle(2, 0x536657)
+    const x = 66 + index * 116;
+    const button = scene.add.rectangle(x, 595, 108, 84, 0x26372d).setStrokeStyle(2, 0x536657)
       .setInteractive({ useHandCursor: true });
     overlay.add(button);
-    const label = text(x, 595, '', 14);
+    const label = text(x, 595, '', 13).setWordWrapWidth(104);
     bindButton(button, () => actions.select(weapon));
     items.push({ weapon, button, label });
   }

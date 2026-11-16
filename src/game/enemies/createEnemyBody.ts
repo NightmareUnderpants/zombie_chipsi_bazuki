@@ -11,7 +11,7 @@ import {
 import { UI_FONT_FAMILY, UI_SCALE } from '../settings/screen';
 import type { EnemyKind } from './Enemy';
 export function createEnemyBody(scene: Phaser.Scene, world: Phaser.GameObjects.Layer,
-  x: number, y: number, kind: EnemyKind, vipNumber: number, power: number): Phaser.GameObjects.Container {
+  x: number, y: number, kind: EnemyKind, vipNumber: number, power: number, blue: boolean): Phaser.GameObjects.Container {
   const vampire = kind === 'vampire';
   const vip = kind === 'vip';
   const mega = kind === 'mega';
@@ -58,8 +58,8 @@ export function createEnemyBody(scene: Phaser.Scene, world: Phaser.GameObjects.L
     scene.add.triangle(4, 3, -2, -3, 2, -3, 0, 4, 0xffffff),
   ] : [
     scene.add.ellipse(0, 13, 34, 12, 0x101f18, 0.4),
-    scene.add.rectangle(0, 8, 25, 19, 0x647968),
-    scene.add.circle(0, -4, ZOMBIE_RADIUS - 3, 0x95b879).setStrokeStyle(2, 0x15271e),
+    scene.add.rectangle(0, 8, 25, 19, blue ? 0x365b9c : 0x647968),
+    scene.add.circle(0, -4, ZOMBIE_RADIUS - 3, blue ? 0x70bdff : 0x95b879).setStrokeStyle(2, 0x15271e),
     scene.add.rectangle(-5, -5, 4, 4, 0x17261d),
     scene.add.rectangle(5, -5, 4, 4, 0x17261d),
     scene.add.rectangle(2, 3, 8, 3, 0x17261d),

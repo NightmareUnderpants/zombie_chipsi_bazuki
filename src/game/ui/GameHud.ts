@@ -25,7 +25,6 @@ export interface HudStats {
 interface HudHooks {
   stats(): HudStats;
   togglePause(): void;
-  restart(): void;
   interact(): void;
   crystal(): void;
 }
@@ -51,12 +50,9 @@ export class GameHud {
 
   private get state(): State { return this.hooks.stats().state; }
   private createButtons(): void {
-    const pause = this.scene.add.rectangle(126, 769, 216, 42, 0x31473b).setInteractive({ useHandCursor: true }).addToDisplayList(this.ui);
-    const restart = this.scene.add.rectangle(354, 769, 216, 42, 0x31473b).setInteractive({ useHandCursor: true }).addToDisplayList(this.ui);
-    this.scene.add.text(126, 769, 'ПАУЗА  /  P', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream }).setOrigin(0.5).addToDisplayList(this.ui);
-    this.scene.add.text(354, 769, 'ЗАНОВО  /  R', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream }).setOrigin(0.5).addToDisplayList(this.ui);
+    const pause = this.scene.add.rectangle(240, 769, 216, 42, 0x31473b).setInteractive({ useHandCursor: true }).addToDisplayList(this.ui);
+    this.scene.add.text(240, 769, 'ПАУЗА  /  P', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream }).setOrigin(0.5).addToDisplayList(this.ui);
     bindButton(pause, () => this.hooks.togglePause());
-    bindButton(restart, () => this.hooks.restart());
   }
 
   private createHud(): void {

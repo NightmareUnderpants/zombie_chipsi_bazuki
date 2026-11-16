@@ -17,6 +17,10 @@ import {
   HEAL_PICKUP_RADIUS,
   MAX_CHIPS,
   MAX_HEAL_PICKUPS,
+  MAGNET_ATTRACT_SPEED,
+  MAGNET_DROP_CHANCE,
+  MAGNET_FIRST_SECONDS,
+  MAGNET_PICKUP_RADIUS,
 } from '../settings/pickups';
 import { COLORS, UI_SCALE } from '../settings/screen';
 import { WORLD } from '../settings/world';
@@ -36,6 +40,7 @@ interface PickupHooks {
 
 export class Pickups {
   private chips: Phaser.GameObjects.Container[] = [];
+  private readonly magnets: Phaser.GameObjects.Container[] = [];
   readonly powerCrystalPickups: Phaser.GameObjects.Container[] = [];
   private readonly dismissedCrystals = new Set<Phaser.GameObjects.Container>();
   private healPickups: { body: Phaser.GameObjects.Container; life: number }[] = [];
@@ -77,8 +82,10 @@ export class Pickups {
     for (let i = this.chips.length - 1; i >= 0; i -= 1) {
       const chip = this.chips[i];
       const distance = distanceBetween(chip, this.player);
-      if (distance <= CHIP_MAGNET_RADIUS && distance > CHIP_PICKUP_RADIUS) {
-        const step = Math.min(CHIP_ATTRACT_SPEED * seconds, distance);
+      const attracted = chip.getData('attracted') === true;
+      if ((attracted || distance <= CHIP_MAGNET_RADIUS) && distance > CHIP_PICKUP_RADIUS) {
+        const speed = attracted ? MAGNET_ATTRACT_SPEED : CHIP_ATTRACT_SPEED;
+        const step = Math.min(speed * seconds, distance);
         chip.x += (this.player.x - chip.x) / distance * step;
         chip.y += (this.player.y - chip.y) / distance * step;
       }
@@ -90,6 +97,19 @@ export class Pickups {
       this.hooks.onExperience(xp);
       if (this.hooks.state() !== 'playing') break;
     }
+  }
+
+  tryDropMagnet(x: number, y: number): void {
+    if (this.hooks.elapsed() < MAGNET_FIRST_SECONDS || Math.random() >= MAGNET_DROP_CHANCE) return;
+    const body = this.scene.add.container(x, y, [
+      this.scene.add.circle(0, 0, 17, 0x21352d).setStrokeStyle(2, 0x9deaff),
+      this.scene.add.rectangle(0, 7, 19, 6, 0xe65054),
+      this.scene.add.rectangle(-7, 0, 6, 14, 0xe65054),
+      this.scene.add.rectangle(7, 0, 6, 14, 0xe65054),
+      this.scene.add.rectangle(-7, -7, 6, 5, 0xd9f1ff),
+      this.scene.add.rectangle(7, -7, 6, 5, 0xd9f1ff),
+    ]).setDepth(2).addToDisplayList(this.world);
+    this.magnets.push(body);
   }
 
   dropPowerCrystal(x: number, y: number): void {
@@ -104,6 +124,12 @@ export class Pickups {
   }
 
   collectMapPickups(): void {
+    for (let i = this.magnets.length - 1; i >= 0; i -= 1) {
+      const magnet = this.magnets[i];
+      if (distanceBetween(magnet, this.player) > MAGNET_PICKUP_RADIUS) continue;
+      magnet.destroy(); this.magnets.splice(i, 1);
+      for (const chip of this.chips) chip.setData('attracted', true);
+    }
     for (let i = this.healPickups.length - 1; i >= 0; i -= 1) {
       if (distanceBetween(this.healPickups[i].body, this.player) > HEAL_PICKUP_RADIUS) continue;
       this.healPlayer(HEAL_PICKUP_AMOUNT);

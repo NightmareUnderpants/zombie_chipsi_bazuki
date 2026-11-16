@@ -1,4 +1,7 @@
 export const ACE_SHIELD_HEALTH = 12;
+export const ACE_BLAST_RADIUS = 90;
+export const ACE_BLAST_DAMAGE = 2;
+export const ACE_BLAST_COLOR = 0x8bbcff;
 export const ACE_SPAWN_CHANCE = 0.12;
 export const ACE_FIRST_SPAWN_SECONDS = 30;
 export const ACE_SPAWN_COOLDOWN = 6;

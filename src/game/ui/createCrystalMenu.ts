@@ -13,14 +13,15 @@ export function createCrystalMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.La
     fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0);
   const overlay = scene.add.container(0, 0, [shade, heading, hint]).setDepth(10).addToDisplayList(ui);
   const forms: Record<WeaponChoice, string> = { bazooka: `${IMMORTAL_NAMES.bazooka}\nМощный залп картошки · КД ${POTATO_SHOT_COOLDOWN.toFixed(1).replace('.', ',')} с`,
-    djigan: `${IMMORTAL_NAMES.djigan}\nКалаш, урон и быстрый огонь`, lux: `${IMMORTAL_NAMES.lux}\nЗолотая аура и направленная полоса` };
+    djigan: `${IMMORTAL_NAMES.djigan}\nКалаш, урон и быстрый огонь`, lux: `${IMMORTAL_NAMES.lux}\nЗолотая аура и направленная полоса`,
+    slap: `${IMMORTAL_NAMES.slap}\nКрасные взмахи · двойной радиус` };
   for (let index = 0; index < choices.length; index += 1) {
-    const weapon = choices[index]; const y = 278 + index * 145;
+    const weapon = choices[index]; const y = 245 + index * 118;
     const available = weapons.canBecomeImmortal(weapon);
-    const card = scene.add.rectangle(240, y, 432, 127, available ? 0x453459 : 0x25352d)
+    const card = scene.add.rectangle(240, y, 432, 104, available ? 0x453459 : 0x25352d)
       .setStrokeStyle(2, available ? 0xddb9ff : 0x536657);
     if (available) { card.setInteractive({ useHandCursor: true }); bindButton(card, () => onChoose(index)); }
-    const label = scene.add.text(40, y - 51, forms[weapon], { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '18px',
+    const label = scene.add.text(40, y - 39, forms[weapon], { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '18px',
       color: available ? '#f2dfff' : '#a4b7ad', lineSpacing: 5, wordWrap: { width: 392 } });
     const status = scene.add.text(40, y + 21, weapons.immortalWeapons.has(weapon) ? 'ИММОРТАЛКА УЖЕ ЕСТЬ'
       : available ? `[ ${index + 1} ] ПОЛУЧИТЬ ИММОРТАЛКУ` : `НЕДОСТУПНО · УРОВЕНЬ ${weapons.weaponLevel(weapon)}/${MAX_WEAPON_LEVEL}`,

@@ -16,6 +16,7 @@ export const UPGRADER_WHEEL_Y = 325;
 export const UPGRADER_SLIDER_LEFT = 64;
 export const UPGRADER_SLIDER_RIGHT = 416;
 export const LAST_CHANCE_NAME = 'ПОСТАВИТЬ СВОЮ ЖИЗНЬ';
+export const LAST_CHANCE_START_DELAY_MS = 3000;
 export const LAST_CHANCE_CHANCE = 0.5;
 export const LAST_CHANCE_REWARD_COUNT = 2;
 export const LAST_CHANCE_REWARD_LEVEL = 1;

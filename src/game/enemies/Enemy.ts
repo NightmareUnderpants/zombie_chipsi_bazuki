@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  BLUE_ZOMBIE_HEALTH_MULTIPLIER,
   CHAIR_HEALTH,
   CHAIR_LIFETIME,
   CHAIR_RADIUS,
@@ -45,15 +46,16 @@ export class Enemy {
   attack?: { marker: Phaser.GameObjects.Arc | Phaser.GameObjects.Rectangle; remaining: number; angle?: number };
 
   constructor(private readonly scene: Phaser.Scene, world: Phaser.GameObjects.Layer,
-    x: number, y: number, public readonly kind: EnemyKind, difficulty: number, vipNumber = 1) {
+    x: number, y: number, public readonly kind: EnemyKind, difficulty: number, vipNumber = 1, blue = false) {
     const vampire = kind === 'vampire';
     const vip = kind === 'vip';
     const mega = kind === 'mega';
     const chair = kind === 'chair';
     const healer = kind === 'healer';
     const power = vip ? VIP_POWER_FACTOR ** Math.max(0, vipNumber - 1) : 1;
-    const body = createEnemyBody(scene, world, x, y, kind, vipNumber, power);
-    const health = healer ? HEALER_HEALTH : chair ? CHAIR_HEALTH : mega ? MEGA_HEALTH : vip ? VIP_HEALTH * power : vampire ? VAMPIRE_HEALTH : ZOMBIE_HEALTH;
+    const body = createEnemyBody(scene, world, x, y, kind, vipNumber, power, blue);
+    const normalHealth = blue ? ZOMBIE_HEALTH * BLUE_ZOMBIE_HEALTH_MULTIPLIER : ZOMBIE_HEALTH;
+    const health = healer ? HEALER_HEALTH : chair ? CHAIR_HEALTH : mega ? MEGA_HEALTH : vip ? VIP_HEALTH * power : vampire ? VAMPIRE_HEALTH : normalHealth;
 
     this.body = body; this.health = health; this.maxHealth = health; this.power = power;
     this.radius = chair ? CHAIR_RADIUS : mega ? MEGA_RADIUS : vip ? VIP_RADIUS : ZOMBIE_RADIUS;

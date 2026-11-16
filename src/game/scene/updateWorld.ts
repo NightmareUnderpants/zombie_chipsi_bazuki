@@ -38,6 +38,7 @@ export function updateWorld(round: RunProgress, systems: WorldSystems, seconds: 
   weapons.bazooka.moveRockets(seconds);
   weapons.companion.moveBullets(seconds);
   weapons.aura.update(seconds);
+  weapons.slap.update(seconds);
   map.pickups.collectChips(seconds);
   if (round.state === 'playing') {
     map.pickups.collectMapPickups();

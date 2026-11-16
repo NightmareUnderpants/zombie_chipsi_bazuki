@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   ARENA,
   OBJECTIVE_ARROW_PADDING,
+  OBJECTIVE_ARROW_SCALE,
   OBJECTIVE_ARROW_SPACING,
   OBJECTIVE_MARKERS,
   UI_FONT_FAMILY,
@@ -49,13 +50,14 @@ export class ObjectiveIndicators {
       const indicator = this.objectiveIndicators[used++];
       indicator.body.setPosition(x, y).setVisible(true);
       indicator.arrow.setFillStyle(target.color).setRotation(Math.atan2(point.y - y, point.x - x));
-      indicator.label.setText(target.code).setColor(`#${target.color.toString(16).padStart(6, '0')}`);
+      indicator.label.setVisible(target.code !== '').setText(target.code).setColor(`#${target.color.toString(16).padStart(6, '0')}`);
     }
   }
 
   private createObjectiveIndicator(): ObjectiveIndicator {
-    const arrow = this.scene.add.triangle(0, 0, 0, 0, 0, 12, 14, 6, 0xffd36a).setStrokeStyle(1, 0x15271e);
-    const label = this.scene.add.text(0, 14, '', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '10px',
+    const arrow = this.scene.add.triangle(0, 0, 0, 0, 0, 12, 14, 6, 0xffd36a)
+      .setStrokeStyle(1, 0x15271e).setScale(OBJECTIVE_ARROW_SCALE);
+    const label = this.scene.add.text(0, 21, '', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '10px',
       fontStyle: 'bold', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5);
     const body = this.scene.add.container(0, 0, [arrow, label]).setDepth(7.5).setVisible(false).addToDisplayList(this.ui);
     return { body, arrow, label };

@@ -14,6 +14,7 @@ import {
   DJIGAN_SHOT_COOLDOWN,
   LUX_TICK_INTERVAL,
   SHOT_COOLDOWN,
+  SLAP_COOLDOWN,
 } from '../settings/weapons';
 import { bindButton } from '../input/buttons';
 import type { Weapons, WeaponChoice } from '../weapons/Weapons';
@@ -57,6 +58,8 @@ export function createLevelMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Laye
         ? `${hiring ? 'Нанять · уровень 1' : `Уровень ${weapons.companion.level} → ${weapons.companion.level + 1}`}\nХодит рядом, стреляет сам\nПерезарядка:\n${hiring ? `${DJIGAN_SHOT_COOLDOWN.toFixed(2)} с` : `${weapons.companion.cooldown(weapons.companion.level).toFixed(2)} → ${weapons.companion.cooldown(weapons.companion.level + 1).toFixed(2)} с`}`
         : weapon === 'lux'
           ? `${hiring ? 'Получить ауру · уровень 1' : `Уровень ${weapons.aura.level} → ${weapons.aura.level + 1}`}\nРадиус: ${hiring ? auraNext.radius : `${weapons.aura.stats(weapons.aura.level).radius} → ${auraNext.radius}`}\nУрон за импульс: ${hiring ? auraNext.damage : `${weapons.aura.stats(weapons.aura.level).damage} → ${auraNext.damage}`}\nИмпульс каждые ${LUX_TICK_INTERVAL.toFixed(2)} с`
+          : weapon === 'slap'
+            ? slapDescription(weapons.slap)
         : 'Нет другого оружия', {
       resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream,
       lineSpacing: 4, wordWrap: { width: 392 },
@@ -67,4 +70,11 @@ export function createLevelMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Laye
     overlay.add([card, title, category, description, keyHint]);
   }
   return overlay;
+}
+
+function slapDescription(slap: Weapons['slap']): string {
+  const next = slap.damageAt(slap.level + 1);
+  const level = slap.level === 0 ? 'Получить · уровень 1' : `Уровень ${slap.level} → ${slap.level + 1}`;
+  const damage = slap.level === 0 ? next : `${slap.damageAt(slap.level)} → ${next}`;
+  return `${level}\nДва взмаха над игроком\nУрон за взмах: ${damage}\nПерезарядка: ${SLAP_COOLDOWN} с`;
 }

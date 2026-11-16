@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import {
+  BLUE_ZOMBIE_CHANCE,
+  BLUE_ZOMBIE_FIRST_SECONDS,
   CHAIR_FIRST_SPAWN_MAX,
   CHAIR_FIRST_SPAWN_MIN,
   CHAIR_RADIUS,
@@ -63,7 +65,9 @@ export class EnemySpawner {
 
   private get elapsed(): number { return this.hooks.elapsed(); }
 
-  createZombie(x: number, y: number, kind: EnemyKind): Enemy { return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount); }
+  createZombie(x: number, y: number, kind: EnemyKind, blue = false): Enemy {
+    return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount, blue);
+  }
   updateEvents(): void {
     if (this.elapsed >= this.nextVipAt) this.spawnVip();
     if (this.elapsed >= this.nextChairAt) this.spawnChair();
@@ -117,7 +121,8 @@ export class EnemySpawner {
       && Phaser.Math.Distance.Between(point.x, point.y, this.player.x, this.player.y) >= MIN_SPAWN_DISTANCE);
     if (positions.length === 0) return;
     const { x, y } = Phaser.Utils.Array.GetRandom(positions);
-    this.zombies.push(this.createZombie(x, y, kind));
+    const blue = kind === 'normal' && this.elapsed >= BLUE_ZOMBIE_FIRST_SECONDS && Math.random() < BLUE_ZOMBIE_CHANCE;
+    this.zombies.push(this.createZombie(x, y, kind, blue));
     this.hooks.onSpawn();
   }
 

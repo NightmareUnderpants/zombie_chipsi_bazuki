@@ -7,6 +7,7 @@ import {
   LAST_CHANCE_LOCK_MS,
   LAST_CHANCE_REWARD_COUNT,
   LAST_CHANCE_REWARD_LEVEL,
+  LAST_CHANCE_START_DELAY_MS,
   UPGRADER_BASE_CHANCE,
   UPGRADER_CHANCE_FACTOR,
   UPGRADER_MAX_LEVEL_GAIN,
@@ -46,6 +47,7 @@ export class Upgrader {
   lastChanceAvailable = false;
   private lastChanceRewards: WeaponChoice[] = [];
   private lastChanceLockedUntil = 0;
+  private lastChanceReadyAt = 0;
   private lastLockDisplayedSecond = -1;
   private lockMessage?: Phaser.GameObjects.Text;
   constructor(private readonly scene: Phaser.Scene, private readonly ui: Phaser.GameObjects.Layer,
@@ -137,8 +139,7 @@ export class Upgrader {
       item.label.setVisible(level > 0).setText(item.weapon === 'lastChance'
         ? LAST_CHANCE_NAME : `${this.weapons.weaponName(item.weapon)}\n${level >= MAX_WEAPON_LEVEL ? 'МАКСИМУМ' : `УРОВЕНЬ ${level}`}`);
     }
-    view.rollButton.setAlpha(weapon && !spinning && !locked ? 1 : 0.35);
-    view.rollLabel.setText(spinning ? 'КРУТИТСЯ…' : locked ? 'ПЕРЕРЫВ' : secret ? 'ДЕПНУТЬ' : 'АПГРЕЙД');
+    this.refreshRollButton();
     view.exitButton.setAlpha(spinning || locked ? 0.35 : 1);
     view.status.setText(locked ? `ПОСЛЕДНИЙ ШАНС ПРОИГРАН.\nПродолжение через ${this.lastChanceLockSeconds()} с.`
       : spinning ? 'Стрелка решает исход. Дождись остановки.'
@@ -157,9 +158,27 @@ export class Upgrader {
           : '');
   }
 
+  private refreshRollButton(): void {
+    const view = this.upgraderView;
+    if (!view) return;
+    const secret = this.upgraderSelection === 'lastChance';
+    const seconds = secret ? this.lastChanceStartSeconds() : 0;
+    const locked = this.isLastChanceLocked();
+    const enabled = this.upgraderSelection !== undefined && !this.upgraderSpin && !locked && seconds === 0;
+    view.rollButton.setAlpha(enabled ? 1 : 0.35);
+    if (view.rollButton.input) view.rollButton.input.enabled = enabled;
+    view.rollLabel.setText(this.upgraderSpin ? 'КРУТИТСЯ…' : locked ? 'ПЕРЕРЫВ'
+      : seconds > 0 ? `ПОДОЖДИ ${seconds} с` : secret ? 'ДЕПНУТЬ' : 'АПГРЕЙД');
+  }
+
+  private lastChanceStartSeconds(): number {
+    return Math.max(0, Math.ceil((this.lastChanceReadyAt - Date.now()) / 1000));
+  }
+
   private startUpgraderSpin(): void {
     const weapon = this.upgraderSelection;
     if (this.state !== 'upgrader' || !weapon || this.upgraderSpin || this.isLastChanceLocked() || this.upgraderItemLevel(weapon) === 0) return;
+    if (weapon === 'lastChance' && this.lastChanceStartSeconds() > 0) return;
     if (weapon !== 'lastChance' && this.weapons.weaponLevel(weapon) >= MAX_WEAPON_LEVEL) return;
     const chance = weapon === 'lastChance' ? LAST_CHANCE_CHANCE
       : this.upgraderChance(this.upgraderTargetLevel - this.weapons.weaponLevel(weapon));
@@ -173,7 +192,8 @@ export class Upgrader {
 
   updateUpgraderSpin(seconds: number): void {
     const spin = this.upgraderSpin;
-    if (!spin || !this.upgraderView) return;
+    if (!this.upgraderView) return;
+    if (!spin) { this.refreshRollButton(); return; }
     spin.elapsed = Math.min(UPGRADER_SPIN_SECONDS, spin.elapsed + seconds);
     const progress = spin.elapsed / UPGRADER_SPIN_SECONDS;
     this.upgraderView.pointer.rotation = spin.from + spin.travel * (1 - (1 - progress) ** UPGRADER_SPIN_EASE_POWER);
@@ -181,6 +201,7 @@ export class Upgrader {
     const won = Math.abs(Phaser.Math.Angle.Wrap(this.upgraderView.pointer.rotation - Math.PI / 2)) <= Math.PI * spin.chance;
     if (spin.weapon === 'lastChance') {
       this.lastChanceAvailable = false;
+      this.lastChanceReadyAt = 0;
       if (won) {
         this.lastChanceRewards = Phaser.Utils.Array.Shuffle([...WEAPONS]).slice(0, LAST_CHANCE_REWARD_COUNT);
         for (const weapon of this.lastChanceRewards) this.weapons.setWeaponLevel(weapon, LAST_CHANCE_REWARD_LEVEL);
@@ -194,7 +215,10 @@ export class Upgrader {
       this.scene.input.keyboard?.resetKeys();
     } else {
       this.weapons.setWeaponLevel(spin.weapon, won ? spin.level : 0);
-      if (!won && !this.weapons.hasWeapons()) this.lastChanceAvailable = true;
+      if (!won && !this.weapons.hasWeapons()) {
+        this.lastChanceAvailable = true;
+        this.lastChanceReadyAt = Date.now() + LAST_CHANCE_START_DELAY_MS;
+      }
     }
     this.upgraderResult = { weapon: spin.weapon, level: spin.level, won };
     this.upgraderSpin = undefined; this.upgraderSelection = undefined;

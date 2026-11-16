@@ -3,7 +3,7 @@ import { PLAYER_HIT_EFFECT } from '../settings/effects';
 import { CRYSTAL_PICKUP_RADIUS } from '../settings/pickups';
 import { MAX_FRAME_SECONDS } from '../settings/run';
 import { COLORS, UPGRADE_CHOICE_COUNT } from '../settings/screen';
-import { MAX_WEAPON_LEVEL, STARTING_WEAPON_LEVELS, WEAPONS } from '../settings/weapons';
+import { STARTING_WEAPON_LEVELS, WEAPONS } from '../settings/weapons';
 import { distanceBetween } from '../shared/distanceBetween';
 import { floatText } from '../ui/floatText';
 
@@ -73,7 +73,7 @@ export class GameScene extends Phaser.Scene {
     }, this.lockDeadline);
     setupCameras(this, this.world, this.ui, this.player);
     this.hudView = new GameHud(this, this.world, this.ui, this.player, this.weapons, this.map, {
-      stats: () => this.stats(), togglePause: () => this.togglePause(), restart: () => { if (!this.upgradeStation.isLastChanceLocked()) this.scene.restart(); },
+      stats: () => this.stats(), togglePause: () => this.togglePause(),
       interact: () => this.interactNearby(), crystal: () => this.openCrystalMenu(),
     });
     this.controls = new Controls(this, this.ui, this.enemies, this.upgradeStation, () => this.round.state);
@@ -102,9 +102,6 @@ export class GameScene extends Phaser.Scene {
     if (this.upgradeStation.isLastChanceSpinning) {
       this.upgradeStation.updateUpgraderSpin(seconds); return;
     }
-    if (Phaser.Input.Keyboard.JustDown(this.controls.keys.restart) && this.round.state !== 'ready') {
-      this.scene.restart(); return;
-    }
     if (this.round.state === 'upgrader') {
       this.upgradeStation.updateUpgraderSpin(seconds);
       if (Phaser.Input.Keyboard.JustDown(this.controls.keys.escape)) this.upgradeStation.closeUpgrader();
@@ -115,6 +112,7 @@ export class GameScene extends Phaser.Scene {
       else if (Phaser.Input.Keyboard.JustDown(this.controls.keys.upgrade1)) this.chooseImmortal(0);
       else if (Phaser.Input.Keyboard.JustDown(this.controls.keys.upgrade2)) this.chooseImmortal(1);
       else if (Phaser.Input.Keyboard.JustDown(this.controls.keys.upgrade3)) this.chooseImmortal(2);
+      else if (Phaser.Input.Keyboard.JustDown(this.controls.keys.upgrade4)) this.chooseImmortal(3);
       return;
     }
     if (Phaser.Input.Keyboard.JustDown(this.controls.keys.start)) {
@@ -217,7 +215,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showUpgradeChoices(): void {
-    const choices = WEAPONS.filter(weapon => this.weapons.weaponLevel(weapon) < MAX_WEAPON_LEVEL);
+    const choices = WEAPONS.filter(weapon => this.weapons.canLevelUp(weapon));
     if (choices.length === 0) {
       floatText(this, this.world, this.player.x, this.player.y - 40, `УРОВЕНЬ ${this.round.level} · оружие на максимуме`, COLORS.yellow);
       return;
@@ -232,7 +230,7 @@ export class GameScene extends Phaser.Scene {
   togglePause(): void {
     if (this.round.state === 'playing') {
       this.round.state = 'paused'; this.tweens.pauseAll();
-      this.showOverlay('ПЕРЕКУС?', 'Игра на паузе.\n\nP / Esc / Enter — продолжить\nR — начать новый забег', 'ПРОДОЛЖИТЬ');
+      this.showOverlay('ПЕРЕКУС?', 'Игра на паузе.\n\nP / Esc / Enter — продолжить', 'ПРОДОЛЖИТЬ');
     } else if (this.round.state === 'paused') {
       this.overlay.destroy(); this.round.state = 'playing'; this.tweens.resumeAll();
       this.input.keyboard?.resetKeys();
@@ -242,7 +240,7 @@ export class GameScene extends Phaser.Scene {
   private endRound(): void {
     this.round.state = 'ended'; this.hudView.updateHud();
     this.showOverlay('ЗОМБИ ДОБРАЛИСЬ ДО ТЕБЯ',
-      `Ты продержался ${Math.floor(this.round.elapsed)} сек.\n\nСъедено чипсов: ${this.round.score}\nРекорд: ${this.round.bestScore}\nПобеждено зомби: ${this.round.kills}\n\nЕщё один забег? R / Enter — заново.`, 'ЕЩЁ РАЗ');
+      `Ты продержался ${Math.floor(this.round.elapsed)} сек.\n\nСъедено чипсов: ${this.round.score}\nРекорд: ${this.round.bestScore}\nПобеждено зомби: ${this.round.kills}\n\nEnter — новый забег.`, 'ЕЩЁ РАЗ');
   }
 
   private showOverlay(title: string, message: string, buttonLabel: string): Phaser.GameObjects.Text {
