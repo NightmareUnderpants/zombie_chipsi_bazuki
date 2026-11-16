@@ -1,0 +1,14 @@
+export const DRONE_BLAST_RADIUS = 140;
+export const DRONE_FUSE_SECONDS = 1;
+export const DRONE_WAVE_DURATION = 850;
+export const DRONE_BURST_DURATION = 650;
+export const DRONE_BURST_DELAY = 110;
+export const DRONE_COLOR = 0x8ce8ff;
+export const DRONE_PICKUP_RADIUS = 34;
+export const DRONE_FIRST_SPAWN_MIN = 8;
+export const DRONE_FIRST_SPAWN_MAX = 15;
+export const DRONE_SPAWN_MIN = 25;
+export const DRONE_SPAWN_MAX = 40;
+export const DRONE_PICKUP_SPAWN_DISTANCE = 180;
+export const DRONE_PICKUP_DESPAWN_DISTANCE = 1000;
+export const DRONE_PICKUP_TOP_MARGIN = 64;

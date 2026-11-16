@@ -1,0 +1,12 @@
+export const ACE_SHIELD_HEALTH = 12;
+export const ACE_SPAWN_CHANCE = 0.12;
+export const ACE_FIRST_SPAWN_SECONDS = 30;
+export const ACE_SPAWN_COOLDOWN = 6;
+export const MAX_ACTIVE_ACES = 2;
+export const ACE_CARD_WIDTH = 42;
+export const ACE_CARD_HEIGHT = 54;
+export const ACE_CARD_OFFSET = 60;
+export const ACE_HIT_PADDING = 18;
+export const ACE_SWIPE_MIN_AXIS = 14;
+export const ACE_SWIPE_MAX_AXIS_RATIO = 2;
+export const ACE_SWIPE_MIN_STRAIGHTNESS = 0.85;

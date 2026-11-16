@@ -1,0 +1,17 @@
+export const HEAL_PICKUP_AMOUNT = 3;
+export const HEAL_PICKUP_RADIUS = 29;
+export const HEAL_PICKUP_DESPAWN_DISTANCE = 1000;
+export const HEAL_PICKUP_FIRST_MIN = 10;
+export const HEAL_PICKUP_FIRST_MAX = 18;
+export const HEAL_PICKUP_INTERVAL_MIN = 18;
+export const HEAL_PICKUP_INTERVAL_MAX = 28;
+export const HEAL_PICKUP_LIFETIME = 40;
+export const MAX_HEAL_PICKUPS = 3;
+export const CHIP_XP = 1;
+export const CHIP_WORLD_MARGIN = 16;
+export const CHIP_PICKUP_RADIUS = 29;
+export const CHIP_MAGNET_RADIUS = 100;
+export const CHIP_ATTRACT_SPEED = 360;
+export const MAX_CHIPS = 80;
+export const CRYSTAL_REOPEN_DISTANCE = 50;
+export const CRYSTAL_PICKUP_RADIUS = 34;

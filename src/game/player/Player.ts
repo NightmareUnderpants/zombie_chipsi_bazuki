@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
-import * as C from './gameConfig';
+import { VAMPIRE_SLOW_FACTOR } from '../settings/enemies';
+import { HURT_COOLDOWN, LOW_HEALTH_HURT_COOLDOWN, LOW_HEALTH_THRESHOLD, MAX_HEALTH, PLAYER_RADIUS, PLAYER_SPEED } from '../settings/player';
+import { UI_SCALE } from '../settings/screen';
+import { WORLD } from '../settings/world';
 
 export class Player extends Phaser.GameObjects.Container {
-  health = C.MAX_HEALTH;
+  health = MAX_HEALTH;
   invulnerable = 0;
   playerSlowed = false;
   drainIn = 0;
@@ -11,9 +14,9 @@ export class Player extends Phaser.GameObjects.Container {
   private playerSkin?: Phaser.GameObjects.Container;
 
   constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer) {
-    super(scene, (C.WORLD.left + C.WORLD.right) / 2, (C.WORLD.top + C.WORLD.bottom) / 2, [
+    super(scene, (WORLD.left + WORLD.right) / 2, (WORLD.top + WORLD.bottom) / 2, [
       scene.add.ellipse(0, 14, 38, 14, 0x101f18, 0.5),
-      scene.add.circle(0, 0, C.PLAYER_RADIUS, 0xf3edda).setStrokeStyle(3, 0x15271e),
+      scene.add.circle(0, 0, PLAYER_RADIUS, 0xf3edda).setStrokeStyle(3, 0x15271e),
       scene.add.rectangle(0, 10, 25, 12, 0xda8b50),
       scene.add.rectangle(-5, -3, 4, 4, 0x21352d), scene.add.rectangle(5, -3, 4, 4, 0x21352d),
     ]);
@@ -32,19 +35,20 @@ export class Player extends Phaser.GameObjects.Container {
   move(direction: Phaser.Math.Vector2, seconds: number, speedFactor = 1): void {
     const { x: dx, y: dy } = direction;
     if (dx !== 0 || dy !== 0) this.facing.set(dx, dy).normalize();
-    const step = C.PLAYER_SPEED * (this.playerSlowed ? C.VAMPIRE_SLOW_FACTOR : 1) * speedFactor * seconds;
-    this.x = Phaser.Math.Clamp(this.x + dx * step, C.WORLD.left + C.PLAYER_RADIUS, C.WORLD.right - C.PLAYER_RADIUS);
-    this.y = Phaser.Math.Clamp(this.y + dy * step, C.WORLD.top + C.PLAYER_RADIUS, C.WORLD.bottom - C.PLAYER_RADIUS);
+    const step = PLAYER_SPEED * (this.playerSlowed ? VAMPIRE_SLOW_FACTOR : 1) * speedFactor * seconds;
+    this.x = Phaser.Math.Clamp(this.x + dx * step, WORLD.left + PLAYER_RADIUS, WORLD.right - PLAYER_RADIUS);
+    this.y = Phaser.Math.Clamp(this.y + dy * step, WORLD.top + PLAYER_RADIUS, WORLD.bottom - PLAYER_RADIUS);
   }
 
   takeDamage(amount: number): boolean {
     if (this.invulnerable > 0 || this.health <= 0) return false;
-    this.health = Math.max(0, this.health - amount); this.invulnerable = C.HURT_COOLDOWN;
+    this.health = Math.max(0, this.health - amount);
+    this.invulnerable = this.health <= LOW_HEALTH_THRESHOLD ? LOW_HEALTH_HURT_COOLDOWN : HURT_COOLDOWN;
     return true;
   }
 
   heal(amount: number): number {
-    const gain = Math.min(amount, C.MAX_HEALTH - this.health); this.health += gain; return gain;
+    const gain = Math.min(amount, MAX_HEALTH - this.health); this.health += gain; return gain;
   }
 
   setAdamSkin(adam: boolean): void {
@@ -56,7 +60,7 @@ export class Player extends Phaser.GameObjects.Container {
       this.scene.add.ellipse(0, -21, 36, 8, 0xffd36a, 0).setStrokeStyle(2, 0xffd36a),
       this.scene.add.triangle(-11, -14, -8, 6, 0, -10, 8, 6, 0xe3b45b),
       this.scene.add.triangle(11, -14, -8, 6, 0, -10, 8, 6, 0xe3b45b),
-      this.scene.add.text(0, -36, 'TRUE ADAM', { resolution: C.UI_SCALE, fontSize: '11px', fontStyle: 'bold', color: '#ffdf6a', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
+      this.scene.add.text(0, -36, 'TRUE ADAM', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold', color: '#ffdf6a', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
     ]); this.add(this.playerSkin);
   }
 }

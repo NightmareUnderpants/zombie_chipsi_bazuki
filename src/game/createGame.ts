@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { GameScene } from './GameScene';
-import { ENGINE_CONFIG } from './gameConfig';
+import { GameScene } from './scene/GameScene';
+import { ENGINE_CONFIG } from './settings/engine';
 
 export function createGame(parent: string): Phaser.Game {
   const config: Phaser.Types.Core.GameConfig = {

@@ -1,0 +1,9 @@
+export const UPGRADER_FIRST_SPAWN_MIN = 10;
+export const UPGRADER_FIRST_SPAWN_MAX = 18;
+export const UPGRADER_SPAWN_MIN = 35;
+export const UPGRADER_SPAWN_MAX = 55;
+export const UPGRADER_SPAWN_DISTANCE_MIN = 150;
+export const UPGRADER_SPAWN_DISTANCE_MAX = 220;
+export const UPGRADER_INTERACT_DISTANCE = 85;
+export const UPGRADER_DESPAWN_DISTANCE = 1000;
+export const UPGRADER_WORLD_MARGIN = { left: 40, right: 40, top: 60, bottom: 40 };

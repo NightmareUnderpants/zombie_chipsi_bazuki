@@ -1,0 +1,18 @@
+export const GAME_TITLE = 'ЗОМБИ, ЧИПСЫ, БАЗУКИ';
+export const UI_WIDTH = 480;
+export const UI_HEIGHT = 800;
+export const UI_SCALE = 1.5;
+export const CAMERA_FOLLOW = 0.12;
+export const ARENA = { left: 16, right: 464, top: 148, bottom: 686 };
+export const COLORS = { cream: '#f3edda', muted: '#a4b7ad', yellow: '#ffd36a' };
+export const UI_FONT_FAMILY = 'system-ui, sans-serif';
+export const UI_MONO_FONT_FAMILY = 'monospace';
+export const UI_SERIF_FONT_FAMILY = 'serif';
+export const UPGRADE_CHOICE_COUNT = 3;
+export const OBJECTIVE_ARROW_PADDING = 24;
+export const OBJECTIVE_ARROW_SPACING = 22;
+export const OBJECTIVE_MARKERS = {
+  coffin: { code: 'Г', color: 0xffd36a },
+  upgrader: { code: 'А', color: 0xb6ef42 },
+  crystal: { code: 'К', color: 0xb987ff },
+};
