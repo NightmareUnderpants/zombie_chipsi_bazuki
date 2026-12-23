@@ -2,8 +2,8 @@ export const RUN_SECONDS = 900;
 export const FINAL_PHASE = 870;
 export const FINAL_BONUS = 100;
 export const BOSSES = [
-  { at: 240, name: 'Чикатилло', hp: 90 },
-  { at: 360, name: 'Чикатилло II', hp: 270 },
+  { at: 240, name: 'Ночной дозорный', hp: 90 },
+  { at: 360, name: 'Ночной дозорный II', hp: 270 },
   { at: 480, name: 'Фритюрный барон', hp: 480 },
   { at: 660, name: 'Диспетчер доставки', hp: 760 },
   { at: 840, name: 'Директор завода', hp: 1100 },

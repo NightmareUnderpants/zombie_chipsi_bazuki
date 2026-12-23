@@ -4,9 +4,9 @@ export const MAX_WEAPON_LEVEL = 10;
 export const WEAPON_SLOT_COUNT = 3;
 export const PASSIVES: readonly WeaponChoice[] = ['djigan', 'borat', 'guy'];
 export const STARTING_WEAPON_LEVELS: Record<WeaponChoice, number> = { bazooka: 1, djigan: 0, lux: 0, slap: 0, cutter: 0, soda: 0, cheese: 0, borat: 0, guy: 0 };
-export const WEAPON_NAMES: Record<WeaponChoice, string> = { bazooka: 'БАЗУКА', djigan: 'ДЖИГАН', lux: 'ЛУКСМАКСИНГ', slap: 'ШЛЕПОК', cutter: 'ЧИПСОРЕЗ', soda: 'ГАЗЯВА', cheese: 'СЫРНАЯ ПУШКА', borat: 'БОРАТ', guy: 'ПРОСТОЙ ПАРЕНЬ' };
+export const WEAPON_NAMES: Record<WeaponChoice, string> = { bazooka: 'БАЗУКА', djigan: 'СИЛАЧ', lux: 'ЛУКСМАКСИНГ', slap: 'ШЛЕПОК', cutter: 'ЧИПСОРЕЗ', soda: 'ГАЗЯВА', cheese: 'СЫРНАЯ ПУШКА', borat: 'ДОКТОР', guy: 'ПРОСТОЙ ПАРЕНЬ' };
 export const IMMORTAL_NAMES: Record<WeaponChoice, string> = {
-  bazooka: 'КАРТОШКАМЁТ', djigan: 'ТИМАТИ', lux: 'TRUE ADAM', slap: 'ЖОСКИ ШЛЕПОК',
+  bazooka: 'КАРТОШКАМЁТ', djigan: 'ТУРБО', lux: 'СОЛНЕЧНЫЙ ЛУЧ', slap: 'МОЩНЫЙ ШЛЕПОК',
   cutter: 'ДВОЙНАЯ НАРЕЗКА', soda: 'МЕНТОС', cheese: 'ФОНДЮ', borat: 'ВТОРОЕ ДЫХАНИЕ', guy: 'ИСПЕПЕЛЯЮЩИЙ ВЗГЛЯД',
 };
 export const WEAPONS: WeaponChoice[] = ['bazooka', 'djigan', 'lux', 'slap', 'cutter', 'soda', 'cheese', 'borat', 'guy'];
@@ -32,7 +32,7 @@ export const MAX_SALVO_ROCKETS = 5;
 export const LEVELS_PER_EXTRA_ROCKET = 3;
 export const SALVO_SPREAD = 0.2;
 
-// Луксмаксинг и TRUE ADAM
+// Луксмаксинг и СОЛНЕЧНЫЙ ЛУЧ
 export const ADAM_BEAM_INTERVAL = 3;
 export const ADAM_BEAM_LENGTH = 330;
 export const ADAM_BEAM_WIDTH = 44;

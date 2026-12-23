@@ -26,15 +26,17 @@ body {
   display: grid;
   place-items: center;
   height: 100dvh;
-  padding: 8px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 #game {
-  width: min(100%, 720px, calc((100dvh - 16px) * 0.6));
+  width: min(100%, 60dvh);
   aspect-ratio: 3 / 5;
   touch-action: none;
   user-select: none;
-  border-radius: 12px;
+
   overflow: hidden;
   box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
 }

@@ -1,6 +1,6 @@
 import { Music } from '../music';
 import { audioKeys, playCue } from '../combatEffects';
-import { adsAvailable, markGameReady, watchRewarded } from '../../rewardedAds';
+import { isPlatformPaused, adsAvailable, markGameReady, watchRewarded } from '../../rewardedAds';
 import { ENEMY_TEXTURES } from '../enemies/createEnemyBody';
 import { RUN_SECONDS, FINAL_BONUS } from '../settings/factory';
 import { RunAnalytics } from '../../analytics';
@@ -123,9 +123,32 @@ export class GameScene extends Phaser.Scene {
     markGameReady();
 
 
-    const pauseOnBlur = (): void => { if (this.round.state === 'playing') this.togglePause(); };
-    this.game.events.on(Phaser.Core.Events.BLUR, pauseOnBlur);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(Phaser.Core.Events.BLUR, pauseOnBlur));
+    let blurred = false;
+    const syncPause = () => {
+      const suspended = blurred || document.hidden || isPlatformPaused();
+      this.music.suspend(suspended);
+      if (suspended) {
+        this.controls.stopPointerControls();
+        this.input.keyboard?.resetKeys();
+        this.sound.stopAll();
+        this.scene.pause();
+      } else if (this.scene.isPaused()) {
+        this.scene.resume();
+      }
+    };
+    const blur = () => { blurred = true; syncPause(); };
+    const focus = () => { blurred = false; syncPause(); };
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    window.addEventListener('platformpausechange', syncPause);
+    document.addEventListener('visibilitychange', syncPause);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('platformpausechange', syncPause);
+      document.removeEventListener('visibilitychange', syncPause);
+    });
+    syncPause();
   }
 
   update(_time: number, delta: number): void {
@@ -198,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.watchingAd = true;
     this.input.enabled = false;
     music.pause();
+    this.sound.stopAll();
     const earned = await watchRewarded();
     if (music !== this.music) return false;
     this.input.enabled = true;

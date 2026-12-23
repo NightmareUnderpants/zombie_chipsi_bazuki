@@ -1,4 +1,6 @@
 interface GamesSdk {
+  environment?: { i18n: { lang: string } };
+  on?(event: 'game_api_pause' | 'game_api_resume', callback: () => void): void;
   adv: {
     showRewardedVideo(options: { callbacks: {
       onRewarded(): void;
@@ -33,6 +35,11 @@ async function load(): Promise<void> {
     });
   }
   sdk = await browser.YaGames?.init();
+  const lang = sdk?.environment?.i18n.lang;
+  const supported = ['ru'];
+  document.documentElement.lang = lang && supported.includes(lang) ? lang : supported[0];
+  sdk?.on?.('game_api_pause', () => setPlatformPaused(true));
+  sdk?.on?.('game_api_resume', () => setPlatformPaused(false));
   if (gameReady) sdk?.features?.LoadingAPI?.ready();
 }
 
@@ -68,3 +75,10 @@ export async function watchRewarded(): Promise<boolean> {
     } });
   }).catch(() => false);
 }
+
+let platformPaused = false;
+function setPlatformPaused(paused: boolean): void {
+  platformPaused = paused;
+  window.dispatchEvent(new Event('platformpausechange'));
+}
+export function isPlatformPaused(): boolean { return platformPaused; }

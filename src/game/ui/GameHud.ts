@@ -94,7 +94,7 @@ export class GameHud {
       .setDepth(9).setVisible(false).addToDisplayList(this.ui);
     bindButton(interactButton, () => this.hooks.interact());
     const { frame: violetFrame, hit: crystalButton } = pixelButton(this.scene, 240, 606, 320, 40, 0x612b9b, ARCANA);
-    const crystalLabel = this.scene.add.text(240, 606, 'КРИСТАЛЛ ТАНОСА  /  E', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
+    const crystalLabel = this.scene.add.text(240, 606, 'КРИСТАЛЛ СИЛЫ  /  E', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
       fontSize: '16px', fontStyle: 'bold', color: '#fff1ff' }).setOrigin(0.5);
     this.crystalInteract = this.scene.add.container(0, 0, [violetFrame, crystalButton, crystalLabel])
       .setDepth(9).setVisible(false).addToDisplayList(this.ui);

@@ -90,7 +90,7 @@ export class Player extends Phaser.GameObjects.Container {
     if (!adam) { this.updateBodyColors(); return; }
     this.playerSkin = this.scene.add.container(0, 0, [
       this.scene.add.image(0, -31, 'halo').setDisplaySize(44, 14),
-      this.scene.add.text(0, -47, 'TRUE ADAM', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold', color: '#ffdf6a', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
+      this.scene.add.text(0, -47, 'СОЛНЕЧНЫЙ ЛУЧ', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold', color: '#ffdf6a', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
     ]); this.add(this.playerSkin);
     this.updateBodyColors();
   }

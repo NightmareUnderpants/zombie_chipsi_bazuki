@@ -8,7 +8,7 @@ import type { Weapons, WeaponChoice } from '../weapons/Weapons';
 export function createCrystalMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Layer, weapons: Weapons,
   choices: readonly WeaponChoice[], onChoose: (index: number) => void, onClose: () => void, unlocked: boolean, onAd: () => void): Phaser.GameObjects.Container {
   const shade = scene.add.rectangle(240, 400, UI_WIDTH, UI_HEIGHT, INK).setInteractive();
-  const heading = scene.add.text(240, 14, 'КРИСТАЛЛ СИЛЫ\nТАНОСА', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
+  const heading = scene.add.text(240, 14, 'КРИСТАЛЛ СИЛЫ', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
     fontSize: '24px', fontStyle: 'bold', color: '#ddb9ff', align: 'center' }).setOrigin(0.5, 0);
   const canUnlock = choices.some(key => !weapons.immortalWeapons.has(key) && !weapons.canBecomeImmortal(key));
   const message = unlocked ? 'Выбери аркану без ограничения уровня'

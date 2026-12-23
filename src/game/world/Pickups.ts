@@ -131,7 +131,7 @@ export class Pickups {
       this.scene.add.circle(0, 0, 26, 0xb987ff, 0.16).setStrokeStyle(2, 0xddb9ff),
       this.scene.add.polygon(0, 0, [0, -23, 16, -8, 10, 18, 0, 26, -10, 18, -16, -8], 0xb987ff)
         .setStrokeStyle(2, 0xf2dfff),
-      this.scene.add.text(0, -39, 'КРИСТАЛ СИЛЫ ТАНОСА', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold',
+      this.scene.add.text(0, -39, 'КРИСТАЛЛ СИЛЫ', { resolution: UI_SCALE, fontSize: '11px', fontStyle: 'bold',
         color: '#ddb9ff', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
     ]).setDepth(2.5).addToDisplayList(this.world);
     this.powerCrystalPickups.push(body);

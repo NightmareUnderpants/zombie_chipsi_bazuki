@@ -5,7 +5,7 @@ type Params = Record<string, string | number>;
 type Counter = ((...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
 const browser = window as Window & { ym?: Counter };
 const id = Number(import.meta.env.VITE_METRIKA_ID || 115329897);
-export const enabled = import.meta.env.PROD && Number.isSafeInteger(id) && id > 0;
+export const enabled = import.meta.env.MODE !== 'yandex' && import.meta.env.PROD && Number.isSafeInteger(id) && id > 0;
 let initialized = false;
 
 function initialize(): void {

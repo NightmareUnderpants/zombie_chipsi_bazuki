@@ -28,14 +28,18 @@ export function createStartOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.L
   const label = scene.add.text(x, 581, 'Старт', {
     resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '28px', fontStyle: '900', color: '#24152c',
   }).setOrigin(0.5);
-  const notice = scene.add.text(x, 752, enabled ? 'При старте Яндекс Метрика соберёт статистику игры' : '', {
+  const notice = scene.add.text(x, 780, enabled ? 'При старте Яндекс Метрика соберёт статистику игры' : '', {
     resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '15px', color: COLORS.cream,
     align: 'center', wordWrap: { width: 380 },
   }).setOrigin(0.5);
-  const credits = scene.add.text(x, 715, '♫ Kevin MacLeod · incompetech.com · CC BY 4.0', {
-    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '14px', color: '#cfb9ed',
-  }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-  credits.on('pointerup', () => window.open(import.meta.env.BASE_URL + 'audio/credits.txt', '_blank', 'noopener'));
+  const credits = scene.add.text(x, 742, [
+    'Музыка · Kevin MacLeod · Incompetech · CC BY 4.0',
+    'Pixel Peeker Polka – faster, Bit Quest, Mega Hyper Ultrastorm',
+    '8bit Dungeon Boss, 8bit Dungeon Level · обработка громкости',
+  ], {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '13px', lineSpacing: 4,
+    color: '#cfb9ed', align: 'center',
+  }).setOrigin(0.5);
   bindButton(button, onStart);
   const overlay = scene.add.container(0, 0, [shade, backdrop(scene, 1), title, hero, launcher, chips, goal, frame, button, label, notice, credits])
     .setDepth(10).addToDisplayList(ui);

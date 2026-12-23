@@ -6,7 +6,7 @@ export const MAP_GRID = { offset: 24, step: 40, color: 0x2b4237, background: 0x2
 export const MAP_RIVER = { x: 180, width: 190, color: 0x254a62 };
 export const MAP_LANDMARKS = [
   { x: 480, y: 680, label: 'ИРКУТСК · АНГАРА' },
-  { x: 1500, y: 1800, label: 'УЛ. КАРЛА МАРКСА' },
+  { x: 1500, y: 1800, label: 'УЛ. ЗАВОДСКАЯ' },
   { x: 2360, y: 2780, label: '130-Й КВАРТАЛ' },
   { x: 980, y: 3280, label: 'ИРКУТСК' },
 ];

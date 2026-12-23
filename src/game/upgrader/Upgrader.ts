@@ -138,7 +138,7 @@ export class Upgrader {
     view.headline.setText(spinning ? 'КОЛЕСО КРУТИТСЯ' : result ? result.won ? 'УСПЕХ!' : 'ПРОИГРЫШ'
       : secret || this.lastChanceAvailable ? 'ПОСЛЕДНИЙ ШАНС' : 'ИСПЫТАЙ УДАЧУ')
       .setColor(result ? result.won ? '#75ffdf' : '#ff818b' : '#ffcf65');
-    view.target.setText(secret ? 'ВЫ РИСКУЕТЕ ВОЗМОЖНОСТЬЮ ИГРАТЬ!!!'
+    view.target.setText(secret ? 'ШАНС 50% · ПРИ ПОТЕРЕ ПЕРЕРЫВ 60 С'
       : weapon ? `Уровень ${current} → ${this.upgraderTargetLevel}  (+${this.upgraderTargetLevel - current})`
       : 'Выбери предмет внизу').setColor(secret ? '#ff7a78' : '#f3edda');
     const restore = this.lost && !weapon && !spinning && !locked;
@@ -206,7 +206,7 @@ export class Upgrader {
     view.rollFrame.setAlpha(enabled ? 1 : 0.35);
     if (view.rollButton.input) view.rollButton.input.enabled = enabled;
     view.rollLabel.setText(this.upgraderSpin ? 'КРУТИТСЯ…' : locked ? 'ПЕРЕРЫВ'
-      : seconds > 0 ? `ПОДОЖДИ ${seconds} с` : secret ? 'ДЕПНУТЬ' : 'АПГРЕЙД');
+      : seconds > 0 ? `ПОДОЖДИ ${seconds} с` : secret ? 'РИСКНУТЬ' : 'АПГРЕЙД');
   }
 
   private lastChanceStartSeconds(): number {

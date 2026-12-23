@@ -147,7 +147,7 @@ export function runRegression(a, report) {
   check('Первое касание открывает описание',chosen===-1&&cloud.list[3].text.includes('Лужа'));
   hits[2].emit('pointerdown',touch);hits[2].emit('pointerup',touch);
   check('Второе касание подтверждает выбор',chosen===2);
-  check('Новые карточки помечены',preview.list.filter(item=>item.text==='NEW!').length===2);
+  check('Новые карточки помечены',preview.list.filter(item=>item.text==='НОВОЕ').length===2);
   check('Камера занимает всё окно',s.cameras.main.width===s.scale.width&&s.cameras.main.height===s.scale.height);
   preview.destroy();
   w.setWeaponLevel('djigan',1);
@@ -284,8 +284,8 @@ export function runRegression(a, report) {
   w.grantImmortal('djigan');
   check('Тимати даёт 80% скорострельности',near(w.companion.fireRate,1.8));
   w.setWeaponLevel('djigan',0);clear();
-  w.setWeaponLevel('lux',10);w.grantImmortal('lux');check('Нимб и звук TRUE ADAM',p.playerSkin.list[0].texture.key==='halo'&&s.cache.audio.exists('angel0'));
-  check('Золотая аура TRUE ADAM',w.aura.aura.fillColor===0xffd36a);
+  w.setWeaponLevel('lux',10);w.grantImmortal('lux');check('Нимб и звук СОЛНЕЧНЫЙ ЛУЧ',p.playerSkin.list[0].texture.key==='halo'&&s.cache.audio.exists('angel0'));
+  check('Золотая аура СОЛНЕЧНЫЙ ЛУЧ',w.aura.aura.fillColor===0xffd36a);
   const front=e.spawner.createZombie(1860,2100,'vip'),back=e.spawner.createZombie(1340,2100,'vip');e.zombies.push(front,back);p.facing.set(1,0);w.aura.auraIn=999;w.aura.beamIn=3;for(let i=0;i<61;i++)w.aura.update(.05);
   check('Полоса бьёт только вперёд',front.health===82&&back.health===90);clear();weaponOff();
   m.levelZone.spawnLevelZone();
@@ -367,7 +367,7 @@ export function runRegression(a, report) {
   u.selectUpgraderWeapon('lastChance');
   check('Пассивка сохранена и не мешает последней ставке',w.borat.level===1&&!u.upgraderView.items.find(item=>item.weapon==='borat').button.visible);
   const riskItem=u.upgraderView.items.find(item=>item.weapon==='lastChance');
-  check('Красная кнопка ставки показывает предупреждение',riskItem.button.fillColor===0xa42330&&riskItem.label.text==='ПОСТАВИТЬ СВОЮ ЖИЗНЬ'&&u.upgraderView.target.text==='ВЫ РИСКУЕТЕ ВОЗМОЖНОСТЬЮ ИГРАТЬ!!!');
+  check('Красная кнопка ставки показывает предупреждение',riskItem.button.fillColor===0xa42330&&riskItem.label.text==='ПОСЛЕДНИЙ ШАНС'&&u.upgraderView.target.text==='ШАНС 50% · ПРИ ПОТЕРЕ ПЕРЕРЫВ 60 С');
   check('Трёхсекундный отсчёт блокирует запуск последней ставки',u.upgraderView.rollLabel.text==='ПОДОЖДИ 3 с'&&!u.upgraderView.rollButton.input.enabled);
   u.closeUpgrader();u.openUpgrader();u.selectUpgraderWeapon('lastChance');u.startUpgraderSpin();
   check('Повторное открытие меню сохраняет блокировку ставки',!u.upgraderSpin&&!u.upgraderView.rollButton.input.enabled);
@@ -405,7 +405,7 @@ export function runRegression(a, report) {
   const slapCrystal=m.pickups.powerCrystalPickups.at(-1);
   s.openCrystalMenu(slapCrystal);
   s.chooseImmortal(s.heldWeapons().indexOf('slap'));
-  check('Кристалл выдаёт Жоски шлепок с красными взмахами',!slapCrystal.active&&w.slap.color===SLAP_ARCANA_COLOR&&w.weaponName('slap')==='ЖОСКИ ШЛЕПОК');
+  check('Кристалл выдаёт Жоски шлепок с красными взмахами',!slapCrystal.active&&w.slap.color===SLAP_ARCANA_COLOR&&w.weaponName('slap')==='МОЩНЫЙ ШЛЕПОК');
   clear();
   const arcanaTarget=e.spawner.createZombie(p.x-215,p.y-36,'normal');
   e.zombies.push(arcanaTarget);

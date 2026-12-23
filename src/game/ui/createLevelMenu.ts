@@ -34,21 +34,22 @@ function addActions(scene: Phaser.Scene, overlay: Phaser.GameObjects.Container, 
     const y = 658;
     const { frame, hit } = pixelButton(scene, x, y, 216, 54, 0x323054, active ? 0xaca3ea : 0x595873);
     const suffix = !free && !offer ? ' ×' + round.bonusActions : '';
-    const label = scene.add.text(x - (offer ? 34 : 0), y, title + suffix, {
+    const label = scene.add.text(x, offer ? y - 10 : y, title + suffix, {
       resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '17px',
       color: active ? '#fff7dc' : '#aaa7ba',
     }).setOrigin(0.5);
     if (active) bindButton(hit, offer ? actions.bonus : click);
     else { hit.disableInteractive(); frame.setAlpha(0.5); }
     overlay.add([frame, hit, label]);
-    if (offer) overlay.add(scene.add.text(x + 67, y, 'AD +' + BONUS_ACTIONS, {
-      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '15px',
+    if (offer) overlay.add(scene.add.text(x, y + 11, 'РЕКЛАМА · +' + BONUS_ACTIONS, {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '12px',
       backgroundColor: '#ffcf65', color: '#231830', padding: { x: 5, y: 3 },
     }).setOrigin(0.5));
   }
   button(124, 'ОБНОВИТЬ', round.refreshAvailable, canRefresh, actions.refresh);
   button(356, 'ПРОПУСТИТЬ', round.skipAvailable, true, actions.skip);
-  overlay.add(scene.add.text(240, 721, '', {
+  overlay.add(scene.add.text(240, 721, !round.bonusClaimed && (!round.skipAvailable || (!round.refreshAvailable && canRefresh))
+    ? 'За просмотр — 3 действия до закрытия выбора' : '', {
     resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px',
   }).setOrigin(0.5).setName('adStatus'));
 }
@@ -104,7 +105,7 @@ export function createLevelMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Laye
     icons.push(icon);
     overlay.add([tile, title, category, icon]);
     if (!level) {
-      overlay.add(scene.add.text(x, 179, 'NEW!', {
+      overlay.add(scene.add.text(x, 179, 'НОВОЕ', {
         resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '24px', fontStyle: '900',
         color: companion ? '#9addff' : '#86ffe1', stroke: '#103c3b', strokeThickness: 5,
       }).setOrigin(0.5));

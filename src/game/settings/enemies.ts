@@ -41,7 +41,7 @@ export const VAMPIRE_DRAIN_DAMAGE = 1;
 // VIP
 export const VIP_XP = 10;
 export const VIP_POWER_FACTOR = 3;
-export const VIP_NAME = 'Чикатилло';
+export const VIP_NAME = 'Ночной дозорный';
 export const VIP_FIRST_SECONDS = 240;
 export const VIP_REDUCED_SPAWN_SECONDS = 60;
 export const VIP_ENEMY_SPAWN_RATE = 0.25;

@@ -49,7 +49,7 @@ try{
  report('Повторный старт меняет музыку',scene.registry.get('lastTrack')!==firstTrack);
  report('Компаньон с арканой сохраняет базуку',scene.weapons.immortalWeapons.has('borat')&&scene.weapons.bazooka.level===1);
  scene.showUpgradeChoices();scene.useAction('refresh');
- report('После обновления один значок AD +3',scene.overlay.list.filter(t=>t.text==='AD +3').length===1);
+ report('После обновления один значок AD +3',scene.overlay.list.filter(t=>t.text==='РЕКЛАМА · +3').length===1);
  await scene.requestReward();
  report('Локально доступны три дополнительных действия',scene.round.bonusActions===3);
  scene.scene.restart();game.loop.start(game.step.bind(game));scene=await waitReady();game.loop.stop();
