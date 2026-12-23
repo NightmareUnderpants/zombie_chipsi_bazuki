@@ -33,8 +33,10 @@ import {
   VAMPIRE_FIRST_SPAWN_SECONDS,
   VAMPIRE_SPAWN_CHANCE,
   VIP_FIRST_SECONDS,
+  VIP_ENEMY_SPAWN_RATE,
   VIP_NAME,
   VIP_RADIUS,
+  VIP_REDUCED_SPAWN_SECONDS,
   VIP_SPAWN_DISTANCE,
   VIP_SPAWN_SECONDS,
   ZOMBIE_RADIUS,
@@ -57,6 +59,8 @@ export class EnemySpawner {
   private nextVipAt = VIP_FIRST_SECONDS;
   private nextChairAt: number;
   private spawnIn = INITIAL_SPAWN_DELAY;
+  private reducedSpawnFor?: Enemy;
+  private reducedSpawnUntil = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     private readonly player: Player, private readonly zombies: Enemy[], private readonly hooks: SpawnHooks) {
@@ -68,13 +72,22 @@ export class EnemySpawner {
   createZombie(x: number, y: number, kind: EnemyKind, blue = false): Enemy {
     return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount, blue);
   }
-  updateEvents(): void {
+  updateEvents(seconds: number): void {
     if (this.elapsed >= this.nextVipAt) this.spawnVip();
+    this.nextChairAt += seconds * (1 - this.spawnRate());
     if (this.elapsed >= this.nextChairAt) this.spawnChair();
   }
   updateSpawn(seconds: number): void {
-    this.spawnIn -= seconds;
+    this.spawnIn -= seconds * this.spawnRate();
     if (this.spawnIn <= 0) { this.spawnZombie(); this.spawnIn = this.spawnInterval(); }
+  }
+
+  onEnemyRemoved(enemy: Enemy): void {
+    if (this.reducedSpawnFor === enemy) this.reducedSpawnFor = undefined;
+  }
+
+  private spawnRate(): number {
+    return this.reducedSpawnFor && this.elapsed < this.reducedSpawnUntil ? VIP_ENEMY_SPAWN_RATE : 1;
   }
   private spawnZombie(): void {
     const normalWave = this.isWaveActive(NORMAL_WAVE_INTERVAL, NORMAL_WAVE_INTERVAL);
@@ -156,6 +169,8 @@ export class EnemySpawner {
     }
     const vip = this.createZombie(x, y, 'vip');
     this.zombies.push(vip);
+    this.reducedSpawnFor = vip;
+    this.reducedSpawnUntil = this.elapsed + VIP_REDUCED_SPAWN_SECONDS;
     floatText(this.scene, this.world, this.player.x, this.player.y - 60, `VIP: ${VIP_NAME}!`, '#ff9b86');
   }
 

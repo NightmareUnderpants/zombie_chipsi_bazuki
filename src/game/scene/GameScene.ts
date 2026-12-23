@@ -1,3 +1,4 @@
+import { RunAnalytics } from '../../analytics';
 import Phaser from 'phaser';
 import { PLAYER_HIT_EFFECT } from '../settings/effects';
 import { CRYSTAL_PICKUP_RADIUS } from '../settings/pickups';
@@ -34,6 +35,7 @@ export class GameScene extends Phaser.Scene {
   private upgradeStation!: Upgrader;
   private hudView!: GameHud;
   private overlay!: Phaser.GameObjects.Container;
+  private readonly analytics = new RunAnalytics();
   private round!: RunProgress;
   private worldSystems!: WorldSystems;
   private lockDeadline = 0;
@@ -118,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.controls.keys.start)) {
       if (this.round.state === 'ready') this.startRound();
       else if (this.round.state === 'paused') this.togglePause();
-      else if (this.round.state === 'ended') { this.scene.restart(); return; }
+      else if (this.round.state === 'ended') { this.restartRound(); return; }
     }
     if (Phaser.Input.Keyboard.JustDown(this.controls.keys.pause) || Phaser.Input.Keyboard.JustDown(this.controls.keys.escape)) {
       this.togglePause();
@@ -142,10 +144,12 @@ export class GameScene extends Phaser.Scene {
 
     // Ограничение шага не даёт объектам перескочить друг через друга при лаге.
     updateWorld(this.round, this.worldSystems, seconds);
+    this.analytics.advance(this.round);
   }
 
   private startRound(): void {
-    if (this.upgradeStation.isLastChanceLocked()) return;
+    if (this.round.state !== 'ready' || this.upgradeStation.isLastChanceLocked()) return;
+    this.analytics.start();
     this.overlay.destroy();
     this.round.state = 'playing';
     this.input.keyboard?.resetKeys();
@@ -206,6 +210,7 @@ export class GameScene extends Phaser.Scene {
     const weapon = this.upgradeChoices[index];
     if (this.round.state !== 'upgrading' || !weapon) return;
     this.weapons.setWeaponLevel(weapon, this.weapons.weaponLevel(weapon) + 1);
+    this.analytics.upgrade(weapon);
     this.upgradeChoices = [];
     this.overlay.destroy();
     this.round.state = 'playing';
@@ -230,26 +235,35 @@ export class GameScene extends Phaser.Scene {
   togglePause(): void {
     if (this.round.state === 'playing') {
       this.round.state = 'paused'; this.tweens.pauseAll();
-      this.showOverlay('ПЕРЕКУС?', 'Игра на паузе.\n\nP / Esc / Enter — продолжить', 'ПРОДОЛЖИТЬ');
+      this.showOverlay('ПЕРЕКУС?', 'Игра на паузе.\n\nP / Esc / Enter — продолжить', 'ПРОДОЛЖИТЬ', () => {
+        if (this.round.state === 'paused') this.restartRound();
+      });
     } else if (this.round.state === 'paused') {
       this.overlay.destroy(); this.round.state = 'playing'; this.tweens.resumeAll();
       this.input.keyboard?.resetKeys();
     }
   }
 
+  private restartRound(): void {
+    if (this.round.state === 'paused') this.analytics.finish(this.round, 'abandoned');
+    this.analytics.restart();
+    this.scene.restart();
+  }
+
   private endRound(): void {
+    this.analytics.finish(this.round, 'defeat');
     this.round.state = 'ended'; this.hudView.updateHud();
     this.showOverlay('ЗОМБИ ДОБРАЛИСЬ ДО ТЕБЯ',
       `Ты продержался ${Math.floor(this.round.elapsed)} сек.\n\nСъедено чипсов: ${this.round.score}\nРекорд: ${this.round.bestScore}\nПобеждено зомби: ${this.round.kills}\n\nEnter — новый забег.`, 'ЕЩЁ РАЗ');
   }
 
-  private showOverlay(title: string, message: string, buttonLabel: string): Phaser.GameObjects.Text {
+  private showOverlay(title: string, message: string, buttonLabel: string, onRestart?: () => void): Phaser.GameObjects.Text {
     this.controls.stopPointerControls();
     const { overlay, body } = createRoundOverlay(this, this.ui, title, message, buttonLabel, () => {
       if (this.round.state === 'ready') this.startRound();
       else if (this.round.state === 'paused') this.togglePause();
-      else if (this.round.state === 'ended') this.scene.restart();
-    });
+      else if (this.round.state === 'ended') this.restartRound();
+    }, onRestart);
     this.overlay = overlay;
     return body;
   }

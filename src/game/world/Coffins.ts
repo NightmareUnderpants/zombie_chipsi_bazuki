@@ -117,6 +117,7 @@ export class Coffins {
     if (kind === 'mafanya') body.add(this.scene.add.text(0, 9, '+', { fontSize: '21px', color: '#15271e' }).setOrigin(0.5));
     if (kind === 'woman') body.add(this.scene.add.ellipse(14, -4, 9, 29, 0x7b4a2f));
     this.helper = { body, kind, remaining: HELPER_SECONDS, healIn: HELPER_HEAL_INTERVAL };
+    this.player.setHelperHighlight(color);
     floatText(this.scene, this.world, this.player.x, this.player.y - 55, `${this.helperName(kind)}: ${this.helperEffect(kind)} на ${HELPER_SECONDS} с!`, '#ffdf6a');
   }
 
@@ -124,7 +125,11 @@ export class Coffins {
     const helper = this.helper;
     if (!helper) return;
     helper.remaining -= seconds;
-    if (helper.remaining <= 0) { helper.body.destroy(); this.helper = undefined; return; }
+    if (helper.remaining <= 0) {
+      helper.body.destroy(); this.helper = undefined;
+      this.player.setHelperHighlight();
+      return;
+    }
     helper.body.x = Phaser.Math.Linear(helper.body.x, this.player.x + HELPER_FOLLOW_OFFSET.x, 1 - Math.exp(-HELPER_FOLLOW_RESPONSE * seconds));
     helper.body.y = Phaser.Math.Linear(helper.body.y, this.player.y + HELPER_FOLLOW_OFFSET.y, 1 - Math.exp(-HELPER_FOLLOW_RESPONSE * seconds));
     if (helper.kind !== 'mafanya') return;

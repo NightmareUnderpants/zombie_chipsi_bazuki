@@ -10,6 +10,8 @@ import {
   HEALER_HEALTH,
   HEALER_HEAL_INTERVAL,
   HEALER_SPEED,
+  VAMPIRE_ACCELERATION,
+  VAMPIRE_FEED_SPEED_FACTOR,
   VAMPIRE_HEALTH,
   VAMPIRE_SPEED,
   VAMPIRE_SPEED_GAIN,
@@ -23,6 +25,7 @@ import {
   ZOMBIE_SPEED,
   ZOMBIE_SPEED_GAIN,
 } from '../settings/enemies';
+import { WORLD } from '../settings/world';
 import { createEnemyBody } from './createEnemyBody';
 
 export type Ace = { card: Phaser.GameObjects.Container; shield: Phaser.GameObjects.Arc; health: number };
@@ -32,6 +35,8 @@ export class Enemy {
   readonly body: Phaser.GameObjects.Container;
   readonly radius: number;
   readonly speed: number;
+  private velocityX = 0;
+  private velocityY = 0;
   health: number;
   readonly maxHealth: number;
   draining = false;
@@ -63,6 +68,32 @@ export class Enemy {
     this.speed = healer ? HEALER_SPEED : chair ? 0 : mega ? MEGA_SPEED : vip ? VIP_SPEED
       : vampire ? VAMPIRE_SPEED + difficulty * VAMPIRE_SPEED_GAIN : ZOMBIE_SPEED + difficulty * ZOMBIE_SPEED_GAIN;
     if (vip || mega) { this.healthBar = scene.add.graphics(); body.add(this.healthBar); this.updateHealthBar(); }
+  }
+
+  moveToward(target: { x: number; y: number }, seconds: number): void {
+    const dx = target.x - this.body.x;
+    const dy = target.y - this.body.y;
+    const distance = Math.hypot(dx, dy);
+    const speed = this.speed * (this.draining ? VAMPIRE_FEED_SPEED_FACTOR : 1);
+    const targetX = distance > 0 ? dx / distance * speed : 0;
+    const targetY = distance > 0 ? dy / distance * speed : 0;
+    if (this.kind !== 'vampire') {
+      this.body.x += targetX * seconds;
+      this.body.y += targetY * seconds;
+      return;
+    }
+    const changeX = targetX - this.velocityX;
+    const changeY = targetY - this.velocityY;
+    const change = Math.hypot(changeX, changeY);
+    const blend = change > 0 ? Math.min(1, VAMPIRE_ACCELERATION * seconds / change) : 0;
+    this.velocityX += changeX * blend;
+    this.velocityY += changeY * blend;
+    const nextX = this.body.x + this.velocityX * seconds;
+    const nextY = this.body.y + this.velocityY * seconds;
+    this.body.x = Phaser.Math.Clamp(nextX, WORLD.left + this.radius, WORLD.right - this.radius);
+    this.body.y = Phaser.Math.Clamp(nextY, WORLD.top + this.radius, WORLD.bottom - this.radius);
+    if (this.body.x !== nextX) this.velocityX = 0;
+    if (this.body.y !== nextY) this.velocityY = 0;
   }
 
   updateHealthBar(): void {

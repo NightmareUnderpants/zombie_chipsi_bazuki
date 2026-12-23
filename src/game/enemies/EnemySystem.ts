@@ -13,7 +13,6 @@ import {
   HEALER_XP,
   VAMPIRE_DRAIN_DAMAGE,
   VAMPIRE_DRAIN_INTERVAL,
-  VAMPIRE_FEED_SPEED_FACTOR,
   VAMPIRE_TETHER_DISTANCE,
   VAMPIRE_XP,
   VIP_ATTACK_COOLDOWN,
@@ -75,11 +74,11 @@ export class EnemySystem {
   private get state(): State { return this.hooks.state(); }
   get phase(): 1 | 2 { return this.phaseTwo ? 2 : 1; }
 
-  updateEvents(): void {
+  updateEvents(seconds = 0): void {
     if (!this.phaseTwo && this.hooks.elapsed() >= MEGA_FIRST_SPAWN_SECONDS) {
       this.phaseTwo = true;
     }
-    this.spawner.updateEvents();
+    this.spawner.updateEvents(seconds);
   }
 
   moveZombies(seconds: number): void {
@@ -107,10 +106,7 @@ export class EnemySystem {
         this.startDiagonalAttack(zombie);
         continue;
       }
-      const angle = Math.atan2(this.player.y - zombie.body.y, this.player.x - zombie.body.x);
-      const speed = zombie.speed * (zombie.draining ? VAMPIRE_FEED_SPEED_FACTOR : 1);
-      zombie.body.x += Math.cos(angle) * speed * seconds;
-      zombie.body.y += Math.sin(angle) * speed * seconds;
+      zombie.moveToward(this.player, seconds);
       this.aces.updateAcePosition(zombie);
       if (distanceBetween(zombie.body, this.player) > PLAYER_RADIUS + zombie.radius) continue;
       if (zombie.kind === 'vampire') zombie.draining = true;
@@ -239,6 +235,7 @@ export class EnemySystem {
     const zombie = this.zombies[index];
     if (!zombie) return;
     this.aces.removeAce(zombie);
+    this.spawner.onEnemyRemoved(zombie);
     zombie.destroy(); this.zombies.splice(index, 1);
     this.refreshVampireDrain();
   }

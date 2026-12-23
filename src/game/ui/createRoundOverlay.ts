@@ -1,3 +1,4 @@
+import { enabled } from '../../analytics';
 import type Phaser from 'phaser';
 import { COLORS, GAME_TITLE, UI_FONT_FAMILY, UI_HEIGHT, UI_SCALE, UI_WIDTH } from '../settings/screen';
 import { bindButton } from '../input/buttons';
@@ -13,12 +14,16 @@ export function createStartOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.L
   const label = scene.add.text(x, y, 'Старт', {
     resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '24px', fontStyle: 'bold', color: '#15271e',
   }).setOrigin(0.5);
+  const notice = scene.add.text(x, y + 80, enabled ? 'При старте Яндекс Метрика соберёт статистику игры' : '', {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '15px', color: COLORS.cream,
+    align: 'center', wordWrap: { width: 380 },
+  }).setOrigin(0.5);
   bindButton(button, onStart);
-  return scene.add.container(0, 0, [shade, title, button, label]).setDepth(10).addToDisplayList(ui);
+  return scene.add.container(0, 0, [shade, title, button, label, notice]).setDepth(10).addToDisplayList(ui);
 }
 
 export function createRoundOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.Layer,
-  title: string, message: string, buttonLabel: string, onClick: () => void) {
+  title: string, message: string, buttonLabel: string, onClick: () => void, onRestart?: () => void) {
   const centerX = UI_WIDTH / 2;
   const centerY = UI_HEIGHT / 2;
   const shade = scene.add.rectangle(centerX, centerY, UI_WIDTH, UI_HEIGHT, 0x0e1d17, 0.88).setInteractive();
@@ -39,5 +44,16 @@ export function createRoundOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.L
   button.on('pointerout', () => button.setFillStyle(0xffd36a));
   bindButton(button, onClick);
   const overlay = scene.add.container(0, 0, [shade, panel, heading, body, button, label]).setDepth(10).addToDisplayList(ui);
+  if (onRestart) {
+    const restart = scene.add.rectangle(centerX, 572, 360, 52, 0x31473b)
+      .setStrokeStyle(2, 0x657e69).setInteractive({ useHandCursor: true });
+    const restartLabel = scene.add.text(centerX, 572, 'РЕСТАРТ', {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '18px', fontStyle: 'bold', color: COLORS.cream,
+    }).setOrigin(0.5);
+    restart.on('pointerover', () => restart.setFillStyle(0x36523c));
+    restart.on('pointerout', () => restart.setFillStyle(0x31473b));
+    bindButton(restart, onRestart);
+    overlay.add([restart, restartLabel]);
+  }
   return { overlay, body };
 }

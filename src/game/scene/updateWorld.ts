@@ -26,7 +26,7 @@ export function updateWorld(round: RunProgress, systems: WorldSystems, seconds: 
   player.updateTimers(seconds);
   enemies.refreshVampireDrain();
   player.move(controls.direction(), seconds, map.coffins.helper?.kind === 'woman' ? HELPER_SPEED_FACTOR : 1);
-  enemies.updateEvents();
+  enemies.updateEvents(seconds);
   map.station.update();
   map.updateEvents(seconds);
   map.coffins.updateHelper(seconds);

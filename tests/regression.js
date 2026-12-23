@@ -5,6 +5,8 @@ import { DRONE_BLAST_RADIUS } from '../src/game/settings/drone';
 import { HELPER_SPEED_FACTOR } from '../src/game/settings/world';
 import { SLAP_ARCANA_COLOR, SLAP_COLOR, SLAP_COOLDOWN, SLAP_SWING_SECONDS } from '../src/game/settings/weapons';
 import { PLAYER_HIT_EFFECT } from '../src/game/settings/effects';
+import { VIP_ENEMY_SPAWN_RATE, VIP_REDUCED_SPAWN_SECONDS } from '../src/game/settings/enemies';
+import { createLevelMenu } from '../src/game/ui/createLevelMenu';
 
 export function gameApi(s) {
   return { s, p: s.player, e: s.enemies, w: s.weapons, m: s.map, d: s.drone,
@@ -32,7 +34,11 @@ export function runRegression(a, report) {
   e.spawner.nextChairAt=999;
   e.updateEvents();
   check('На первом кадре VIP не появляется',e.spawner.vipCount===0&&e.zombies.length===0);
-  const spawnWithRoll=value=>{const random=Math.random;Math.random=()=>value;try{e.spawner.spawnZombie();}finally{Math.random=random;}};
+  const spawnWithRoll=value=>{
+    const random=Math.random;
+    Math.random=()=>{Math.random=random;return value;};
+    try {e.spawner.spawnZombie();} finally {Math.random=random;}
+  };
   s.round.elapsed=59.9;
   spawnWithRoll(.01);
   check('До 1:00 вампиры не появляются',e.zombies.length===1&&e.zombies[0].kind==='normal');
@@ -107,6 +113,13 @@ export function runRegression(a, report) {
   s.round.elapsed=0;
   const slots=h.weaponSlots.icons;
   check('В HUD есть одна иконка для стартового оружия',slots.filter(slot=>slot.visible).map(slot=>slot.name).join() === 'bazooka');
+  const preview=createLevelMenu(s,s.ui,w,2,['bazooka'],()=>{});
+  const radiusRow=preview.list.find(item=>item.text?.startsWith('Радиус:'));
+  const rocketRow=preview.list.find(item=>item.text?.startsWith('Ракет:'));
+  check('Прокачка выделяет рост радиуса и оставляет прежнее число ракет обычным',
+    radiusRow?.text==='Радиус: 45 → 60'&&radiusRow.style.fontStyle==='bold'
+    &&rocketRow?.text==='Ракет: 1'&&rocketRow.style.fontStyle==='normal');
+  preview.destroy();
   w.setWeaponLevel('djigan',1);
   w.setWeaponLevel('lux',1);
   w.setWeaponLevel('bazooka',4);
@@ -144,6 +157,15 @@ export function runRegression(a, report) {
   check('Разрыв туза взрывает владельца и ближайшего врага',!enemy.ace&&e.zombies.length===1&&e.zombies[0]===blastFar&&m.pickups.chips.length===2);clear();
   enemy=e.spawner.createZombie(p.x,p.y,'vampire');e.zombies.push(enemy);e.moveZombies(.01);
   check('Вампир замедляет и высасывает ХП',p.playerSlowed&&p.health===9);
+  const runner=e.spawner.createZombie(1800,2100,'vampire');
+  for(let i=0;i<15;i++) runner.moveToward({x:1600,y:2100},.05);
+  const beforeTurn=runner.body.x;
+  runner.moveToward({x:2000,y:2100},.05);
+  check('Пьяный зомби сохраняет инерцию и замедляется при развороте',
+    runner.body.name==='ПЬЯНЫЕ ЗОМБИ СОСАЛЬЩИКИ'&&runner.body.x<beforeTurn&&beforeTurn-runner.body.x<runner.speed*.05);
+  for(let i=0;i<28;i++) runner.moveToward({x:2000,y:2100},.05);
+  check('Пьяный зомби разгоняется в новом направлении',runner.body.x>beforeTurn);
+  runner.destroy();
   c.keys.right.isDown=true;for(let i=0;i<60;i++){a.move(.05);e.moveZombies(.05);}c.keys.right.isDown=false;
   check('От вампира можно оторваться',!p.playerSlowed);clear();p.health=10;p.setPosition(1600,2100);
   enemy=e.spawner.createZombie(p.x,p.y,'mega');e.zombies.push(enemy);e.moveZombies(.01);
@@ -183,6 +205,12 @@ export function runRegression(a, report) {
   s.update(0,50);
   const firstVip=e.zombies[0];
   check('Первый VIP появляется на 4:00 с 90 ХП',e.spawner.vipCount===1&&firstVip?.health===90&&firstVip.power===1);
+  const regularSpawnIn=e.spawner.spawnIn;
+  e.spawner.updateSpawn(1);
+  check('После появления VIP таймер спавна тикает в десять раз медленнее',
+    near(regularSpawnIn-e.spawner.spawnIn,VIP_ENEMY_SPAWN_RATE));
+  s.round.elapsed+=VIP_REDUCED_SPAWN_SECONDS;
+  check('Через минуту темп восстанавливается даже при живом VIP',e.spawner.spawnRate()===1);
   s.round.elapsed=359.9;
   s.update(0,50);
   check('До 6:00 второго VIP нет',e.spawner.vipCount===1);
@@ -195,6 +223,9 @@ export function runRegression(a, report) {
   e.damageZombie(1,999);
   e.damageZombie(0,999);
   check('Оба VIP оставляют кристаллы и чипсы',m.pickups.powerCrystalPickups.length===2&&m.pickups.chips.every(chip=>chip.getData('xp')===10)&&m.pickups.chips.length===2);
+  check('Гибель старого VIP не отменяет замедление от нового',e.spawner.spawnRate()===VIP_ENEMY_SPAWN_RATE);
+  e.damageZombie(0,999);
+  check('Ранняя гибель нового VIP сразу восстанавливает спавн',e.spawner.spawnRate()===1);
   clear();
   m.pickups.powerCrystalPickups.forEach(crystal=>crystal.destroy());
   m.pickups.powerCrystalPickups=[];
@@ -205,9 +236,10 @@ export function runRegression(a, report) {
   const oldCoffin=m.coffins.items[0];oldCoffin.life=.01;m.updateEvents(.02);check('Замена просроченного гроба',m.coffins.items.length===2&&!m.coffins.items.includes(oldCoffin));
   m.coffins.items[0].body.setPosition(p.x,p.y);m.coffins.openCoffin();check('Гроб призывает помощника',m.coffins.items.length===1&&m.coffins.helper.remaining===15);m.coffins.helper.body.destroy();m.coffins.helper=undefined;
   m.coffins.spawnHelper('lenin');enemy=e.spawner.createZombie(1800,2100,'mega');e.zombies.push(enemy);e.damageZombie(0,2);check('Ленин усиливает урон',enemy.health===15);clear();
-  m.coffins.spawnHelper('mafanya');p.health=5;m.coffins.updateHelper(1);check('Мафаня лечит',p.health===6);
+  m.coffins.spawnHelper('mafanya');p.health=5;m.coffins.updateHelper(1);
+  check('Мафаня лечит и подсвечивает игрока своим цветом',p.health===6&&p.helperGlow.visible&&p.helperGlow.strokeColor===0x72edaf);
   m.coffins.spawnHelper('woman');c.keys.right.isDown=true;const x=p.x;a.move(.1);c.keys.right.isDown=false;check('Женщина ускоряет',near(p.x-x,34.3));
-  m.coffins.helper.remaining=.01;m.coffins.updateHelper(.02);check('Помощник временный',!m.coffins.helper);p.setPosition(1600,2100);p.health=10;
+  m.coffins.helper.remaining=.01;m.coffins.updateHelper(.02);check('Подсветка исчезает вместе с бонусом',!m.coffins.helper&&!p.helperGlow.visible);p.setPosition(1600,2100);p.health=10;
   s.round.experience=0;s.round.nextLevelXp=10;s.round.level=1;s.gainExperience(40);check('Большая награда сохраняет опыт',s.round.state==='upgrading'&&s.round.level===2&&s.round.experience===30&&s.round.nextLevelXp===16);s.chooseUpgrade(0);s.gainExperience(0);
   check('Второй выбор за оставшийся опыт',s.round.state==='upgrading'&&s.round.level===3&&s.round.experience===14&&s.round.nextLevelXp===22);s.chooseUpgrade(0);s.round.experience=0;
   w.setWeaponLevel('bazooka',99);check('Предел оружия 10',w.bazooka.level===10);s.showUpgradeChoices();check('Максимум исключён из выбора',!s.upgradeChoices.includes('bazooka'));s.chooseUpgrade(0);

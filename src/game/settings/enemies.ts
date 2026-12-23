@@ -25,7 +25,7 @@ export const SPAWN_WAVE_MULTIPLIER = 3;
 
 // Вампир
 export const VAMPIRE_XP = 5;
-export const VAMPIRE_NAME = 'Вампир-Зомби-Сосальщик 3';
+export const VAMPIRE_NAME = 'ПЬЯНЫЕ ЗОМБИ СОСАЛЬЩИКИ';
 export const VAMPIRE_FIRST_SPAWN_SECONDS = 60;
 export const VAMPIRE_SPAWN_CHANCE = 0.18;
 export const VAMPIRE_EARLY_SECONDS = 180;
@@ -34,6 +34,7 @@ export const MAX_VAMPIRES = 8;
 export const VAMPIRE_HEALTH = 6;
 export const VAMPIRE_SPEED = 175;
 export const VAMPIRE_SPEED_GAIN = 25;
+export const VAMPIRE_ACCELERATION = 300;
 export const VAMPIRE_FEED_SPEED_FACTOR = 0.65;
 export const VAMPIRE_SLOW_FACTOR = 0.65;
 export const VAMPIRE_TETHER_DISTANCE = 24;
@@ -46,6 +47,8 @@ export const VIP_POWER_FACTOR = 3;
 export const VIP_NAME = 'Чикатилло';
 export const VIP_FIRST_SECONDS = 240;
 export const VIP_SPAWN_SECONDS = 120;
+export const VIP_REDUCED_SPAWN_SECONDS = 60;
+export const VIP_ENEMY_SPAWN_RATE = 0.1;
 export const VIP_SPAWN_DISTANCE = 200;
 export const VIP_RADIUS = 26;
 export const VIP_HEALTH = 90;

@@ -30,7 +30,9 @@ export function createEnemyBody(scene: Phaser.Scene, world: Phaser.GameObjects.L
     scene.add.rectangle(0, -12, 44, 34, 0xb88752).setStrokeStyle(3, 0x5d3e29),
     scene.add.rectangle(-11, -12, 5, 22, 0x805332), scene.add.rectangle(11, -12, 5, 22, 0x805332),
     scene.add.rectangle(0, 9, 54, 12, 0xd3a66e).setStrokeStyle(3, 0x5d3e29),
-    scene.add.text(0, -39, CHAIR_NAME, { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '13px',
+    ...[-16, 0, 16].map(px => scene.add.triangle(px, -36, -5, 8, 0, -8, 5, 8, 0xe2c19a).setStrokeStyle(1, 0x5d3e29)),
+    ...[-18, -6, 6, 18].map(px => scene.add.triangle(px, 4, -4, 6, 0, -6, 4, 6, 0xf7d5a6).setStrokeStyle(1, 0x5d3e29)),
+    scene.add.text(0, -50, CHAIR_NAME, { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '13px',
       fontStyle: 'bold', color: '#e7c797', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5, 1),
   ] : mega ? [
     scene.add.ellipse(0, 54, 116, 32, 0x101f18, 0.6),
@@ -56,6 +58,8 @@ export function createEnemyBody(scene: Phaser.Scene, world: Phaser.GameObjects.L
     scene.add.rectangle(-5, -6, 5, 4, 0xff566e), scene.add.rectangle(5, -6, 5, 4, 0xff566e),
     scene.add.triangle(-4, 3, -2, -3, 2, -3, 0, 4, 0xffffff),
     scene.add.triangle(4, 3, -2, -3, 2, -3, 0, 4, 0xffffff),
+    scene.add.text(0, -23, VAMPIRE_NAME, { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '10px',
+      fontStyle: 'bold', color: '#e0bcf4', stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5, 1),
   ] : [
     scene.add.ellipse(0, 13, 34, 12, 0x101f18, 0.4),
     scene.add.rectangle(0, 8, 25, 19, blue ? 0x365b9c : 0x647968),

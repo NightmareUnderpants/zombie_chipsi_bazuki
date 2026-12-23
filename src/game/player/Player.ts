@@ -12,6 +12,7 @@ export class Player extends Phaser.GameObjects.Container {
   drainIn = 0;
   facing = new Phaser.Math.Vector2(1, 0);
   readonly bazooka: Phaser.GameObjects.Container;
+  private readonly helperGlow: Phaser.GameObjects.Arc;
   private playerSkin?: Phaser.GameObjects.Container;
   private hitFlashIn = 0;
 
@@ -27,6 +28,8 @@ export class Player extends Phaser.GameObjects.Container {
       scene.add.rectangle(19, 0, 32, 12, 0x728e66).setStrokeStyle(2, 0x15271e),
       scene.add.rectangle(34, 0, 7, 16, 0xbed0a3),
     ]); this.add(this.bazooka);
+    this.helperGlow = scene.add.circle(0, 0, PLAYER_RADIUS + 8).setVisible(false);
+    this.add(this.helperGlow);
   }
 
   updateTimers(seconds: number): void {
@@ -57,6 +60,11 @@ export class Player extends Phaser.GameObjects.Container {
 
   heal(amount: number): number {
     const gain = Math.min(amount, MAX_HEALTH - this.health); this.health += gain; return gain;
+  }
+
+  setHelperHighlight(color?: number): void {
+    this.helperGlow.setVisible(color !== undefined);
+    if (color !== undefined) this.helperGlow.setFillStyle(color, 0.08).setStrokeStyle(3, color, 0.95);
   }
 
   setAdamSkin(adam: boolean): void {
