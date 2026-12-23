@@ -21,7 +21,7 @@ export function runRegression(a, report) {
   const check=(name,ok,value=ok)=>{ report(name,ok); if(!ok)throw Error(name);results.push([name,value]); };
   const near=(a,b)=>Math.abs(a-b)<0.0001;
   const clear=()=>{while(e.zombies.length)e.removeZombie(e.zombies.length-1);m.pickups.chips.forEach(x=>x.destroy());m.pickups.chips=[];p.invulnerable=0;};
-  const weaponOff=()=>{for(const key of ['bazooka','djigan','lux','slap'])w.setWeaponLevel(key,0);};
+  const weaponOff=()=>{for(const key of ['bazooka','djigan','lux','slap','cutter','soda','cheese','borat','guy'])w.setWeaponLevel(key,0);};
   const forceRoll=value=>{
     const random=Math.random,now=Date.now;
     if (u.upgraderSelection==='lastChance') Date.now=()=>Math.max(now(),u.lastChanceReadyAt);
@@ -29,6 +29,24 @@ export function runRegression(a, report) {
     try { u.startUpgraderSpin(); } finally { Math.random=random;Date.now=now; }
     u.updateUpgraderSpin(10);
   };
+  check('Все 11 пиксельных спрайтов загружены', ['bazooka','djigan','lux','slap','cutter','soda','cheese','borat','chips','heal','drone']
+    .every(key=>s.textures.exists(key)&&s.textures.get(key).getSourceImage().width>0));
+  const keys=['bazooka','djigan','lux','slap','cutter','soda','cheese','borat','guy'];
+  check('Все девять аркан загружены',keys.every(key=>s.textures.exists('arc-'+key)));
+  check('Загружены три временных помощника',['scout','runner','medic'].every(key=>s.textures.exists(key)));
+  const enemySprites={normal:'zombie',vampire:'vampire',chair:'chair',healer:'healer',mega:'mega',courier:'courier',salt:'salt',lid:'lid'};
+  for(const [kind,key] of Object.entries(enemySprites)){
+    const unit=e.spawner.createZombie(p.x,p.y,kind);
+    check('Текстура противника '+key,s.textures.exists(key)&&unit.body.getByName('sprite').texture.key===key);
+    unit.destroy();
+  }
+  for(const [index,key] of ['vipOne','vipTwo','baron','dispatcher','director'].entries()){
+    e.spawner.vipCount=index+1;
+    const boss=e.spawner.createZombie(p.x,p.y,'vip');
+    check('Текстура босса '+key,s.textures.exists(key)&&boss.body.getByName('sprite').texture.key===key);
+    boss.destroy();
+  }
+  e.spawner.vipCount=0;
   check('Начальное здоровье и базука',p.health===10&&w.bazooka.level===1);
   check('Старт забега без босса',s.round.elapsed===0&&e.phase===1&&e.zombies.length===0);
   e.spawner.nextChairAt=999;
@@ -100,10 +118,11 @@ export function runRegression(a, report) {
   clear();
   s.round.elapsed=240;
   spawnWithRoll(.01);
-  check('Обычная волна повторяется в 4:00',e.zombies.length===3&&e.zombies.every(enemy=>enemy.kind==='normal'));
+  check('В 4:00 нет орды',e.zombies.length===1&&e.zombies[0].kind==='vampire');
   clear();
-  for (const [time, expected] of [[359.9,'normal'],[360,'mega'],[390,'normal'],[540,'mega']]) {
+  for (const [time, expected] of [[359.9,'normal'],[360,'normal'],[450,'mega'],[480,'normal'],[720,'mega']]) {
     s.round.elapsed=time;
+    e.spawner.nextStaff=999; e.spawner.introduced=new Set(['courier','salt','lid']);
     spawnWithRoll(.35);
     check('Усиленный спавн Мега на '+time+' с',e.zombies.length===1&&e.zombies[0].kind===expected);
     clear();
@@ -113,17 +132,30 @@ export function runRegression(a, report) {
   s.round.elapsed=0;
   const slots=h.weaponSlots.icons;
   check('В HUD есть одна иконка для стартового оружия',slots.filter(slot=>slot.visible).map(slot=>slot.name).join() === 'bazooka');
-  const preview=createLevelMenu(s,s.ui,w,2,['bazooka'],()=>{});
-  const radiusRow=preview.list.find(item=>item.text?.startsWith('Радиус:'));
-  const rocketRow=preview.list.find(item=>item.text?.startsWith('Ракет:'));
-  check('Прокачка выделяет рост радиуса и оставляет прежнее число ракет обычным',
-    radiusRow?.text==='Радиус: 45 → 60'&&radiusRow.style.fontStyle==='bold'
-    &&rocketRow?.text==='Ракет: 1'&&rocketRow.style.fontStyle==='normal');
+  let chosen=-1;
+  const preview=createLevelMenu(s,s.ui,w,['bazooka','borat','soda'],i=>{chosen=i;});
+  const clouds=preview.list.filter(item=>item.type==='Container');
+  const hits=preview.list.filter(item=>item.type==='Rectangle'&&item.width===146);
+  const cloud=clouds[0];
+  check('Три иконки и одно скрытое облако',clouds.length===1&&!cloud.visible&&hits.length===3);
+  hits[0].emit('pointerover',{wasTouch:false});
+  check('Наведение показывает уровень и характеристики',cloud.visible&&cloud.list[2].text==='2'&&cloud.list[3].text.includes('45 → 60'));
+  hits[1].emit('pointerover',{wasTouch:false});
+  check('Смена пассивки обновляет описание',cloud.list[2].text==='1'&&cloud.list[3].text.includes('30 секунд'));
+  const touch={wasTouch:true,isDown:true,id:7};
+  hits[2].emit('pointerdown',touch);hits[2].emit('pointerup',touch);
+  check('Первое касание открывает описание',chosen===-1&&cloud.list[3].text.includes('Лужа'));
+  hits[2].emit('pointerdown',touch);hits[2].emit('pointerup',touch);
+  check('Второе касание подтверждает выбор',chosen===2);
+  check('Новые карточки помечены',preview.list.filter(item=>item.text==='NEW!').length===2);
+  check('Камера занимает всё окно',s.cameras.main.width===s.scale.width&&s.cameras.main.height===s.scale.height);
   preview.destroy();
   w.setWeaponLevel('djigan',1);
   w.setWeaponLevel('lux',1);
   w.setWeaponLevel('bazooka',4);
-  check('HUD показывает три уникальные иконки без ячеек за уровни',slots.filter(slot=>slot.visible).map(slot=>slot.name).join() === 'bazooka,djigan,lux');
+  check('HUD показывает три уникальные иконки без ячеек за уровни',slots.filter(slot=>slot.visible).map(slot=>slot.name).join() === 'bazooka,lux,djigan');
+  const companionIcon=slots.find(slot=>slot.visible&&slot.name==='djigan');
+  check('Оружие в первом ряду, Джиган под базукой',slots[0].y===slots[1].y&&companionIcon.y>slots[0].y&&companionIcon.x===slots[0].x);
   w.setWeaponLevel('bazooka',1);
   w.setWeaponLevel('djigan',0);
   w.setWeaponLevel('lux',0);
@@ -134,9 +166,9 @@ export function runRegression(a, report) {
   check('Урон игроку',s.hurtPlayer(3)&&p.health===7);
   check('Защита после попадания',!s.hurtPlayer(3)&&p.health===7);
   check('Обычная защита действует 1,5 секунды',near(p.invulnerable,1.5));
-  check('Персонаж краснеет при получении урона',p.getAt(1).fillColor===PLAYER_HIT_EFFECT.flashColor);
+  check('Персонаж краснеет при получении урона',p.getAt(1).texture.key==='hero'&&p.getAt(1).tintTopLeft===PLAYER_HIT_EFFECT.flashColor);
   p.updateTimers(PLAYER_HIT_EFFECT.flashSeconds);
-  check('Красная вспышка заканчивается до неуязвимости',p.getAt(1).fillColor===0xf3edda&&p.invulnerable>0);
+  check('Красная вспышка заканчивается до неуязвимости',p.getAt(1).tintTopLeft===0xffffff&&p.invulnerable>0);
   p.invulnerable=0;
   check('При 3 ХП защита длится 3,5 секунды',p.takeDamage(4)&&p.health===3&&near(p.invulnerable,3.5));
   m.pickups.healPlayer(9);check('Ограничение лечения',p.health===10);p.invulnerable=0;
@@ -207,7 +239,7 @@ export function runRegression(a, report) {
   check('Первый VIP появляется на 4:00 с 90 ХП',e.spawner.vipCount===1&&firstVip?.health===90&&firstVip.power===1);
   const regularSpawnIn=e.spawner.spawnIn;
   e.spawner.updateSpawn(1);
-  check('После появления VIP таймер спавна тикает в десять раз медленнее',
+  check('После появления VIP таймер спавна тикает в четыре раза медленнее',
     near(regularSpawnIn-e.spawner.spawnIn,VIP_ENEMY_SPAWN_RATE));
   s.round.elapsed+=VIP_REDUCED_SPAWN_SECONDS;
   check('Через минуту темп восстанавливается даже при живом VIP',e.spawner.spawnRate()===1);
@@ -216,16 +248,16 @@ export function runRegression(a, report) {
   check('До 6:00 второго VIP нет',e.spawner.vipCount===1);
   s.update(0,50);
   s.update(0,50);
-  check('Второй VIP появляется на 6:00 и сохраняет первого',e.spawner.vipCount===2&&e.zombies[0]===firstVip&&e.zombies[1].health===270&&e.zombies[1].power===3);
+  check('Второй VIP заменил первого без награды за таймаут',e.spawner.vipCount===2&&!e.zombies.includes(firstVip)&&e.zombies[0].health===270&&m.pickups.powerCrystalPickups.length===0);
+  e.damageZombie(0,999);
+  check('Победа над VIP возвращает темп',e.spawner.spawnRate()===1);
   s.round.elapsed=480;
   e.updateEvents();
-  check('Третий VIP появляется на 8:00 и втрое сильнее второго',e.spawner.vipCount===3&&e.zombies[2].health===810&&e.zombies[2].power===9);
-  e.damageZombie(1,999);
+  check('Барон выходит в 8:00',e.zombies[0].health===480);
+  e.moveZombies(.05);
+  check('Барон предупреждает об атаке',!!e.zombies[0].pattern);
   e.damageZombie(0,999);
-  check('Оба VIP оставляют кристаллы и чипсы',m.pickups.powerCrystalPickups.length===2&&m.pickups.chips.every(chip=>chip.getData('xp')===10)&&m.pickups.chips.length===2);
-  check('Гибель старого VIP не отменяет замедление от нового',e.spawner.spawnRate()===VIP_ENEMY_SPAWN_RATE);
-  e.damageZombie(0,999);
-  check('Ранняя гибель нового VIP сразу восстанавливает спавн',e.spawner.spawnRate()===1);
+  check('Оба убитых босса оставляют кристаллы и чипсы',m.pickups.powerCrystalPickups.length===2&&m.pickups.chips.every(chip=>chip.getData('xp')===10)&&m.pickups.chips.length===2);
   clear();
   m.pickups.powerCrystalPickups.forEach(crystal=>crystal.destroy());
   m.pickups.powerCrystalPickups=[];
@@ -234,7 +266,7 @@ export function runRegression(a, report) {
   s.round.elapsed=59.9;m.coffins.nextCoffinAt=60;m.updateEvents(0);check('До 1:00 гробов нет',m.coffins.items.length===0);
   s.round.elapsed=60;m.updateEvents(0);s.round.elapsed=120;m.updateEvents(0);check('Гробы с минуты, максимум два',m.coffins.items.length===2);
   const oldCoffin=m.coffins.items[0];oldCoffin.life=.01;m.updateEvents(.02);check('Замена просроченного гроба',m.coffins.items.length===2&&!m.coffins.items.includes(oldCoffin));
-  m.coffins.items[0].body.setPosition(p.x,p.y);m.coffins.openCoffin();check('Гроб призывает помощника',m.coffins.items.length===1&&m.coffins.helper.remaining===15);m.coffins.helper.body.destroy();m.coffins.helper=undefined;
+  m.coffins.items[0].body.setPosition(p.x,p.y);m.coffins.openCoffin();check('Гроб даёт временную пассивку',m.coffins.items.length===1&&m.coffins.helper.remaining===15);m.coffins.dismissHelper();
   m.coffins.spawnHelper('lenin');enemy=e.spawner.createZombie(1800,2100,'mega');e.zombies.push(enemy);e.damageZombie(0,2);check('Ленин усиливает урон',enemy.health===15);clear();
   m.coffins.spawnHelper('mafanya');p.health=5;m.coffins.updateHelper(1);
   check('Мафаня лечит и подсвечивает игрока своим цветом',p.health===6&&p.helperGlow.visible&&p.helperGlow.strokeColor===0x72edaf);
@@ -247,9 +279,13 @@ export function runRegression(a, report) {
   s.closeCrystalMenu();m.pickups.collectMapPickups();check('Выход не вызывает цикл меню',s.round.state==='playing'&&crystal.active);
   s.openCrystalMenu(crystal);s.chooseImmortal(0);check('Картошкамёт расходует кристалл',!crystal.active&&w.immortalWeapons.has('bazooka')&&w.bazooka.shotCooldown===.9);
   w.bazooka.fireRocket(0);check('Сила картофеля сохранена',w.bazooka.rockets.at(-1).damage===4&&w.bazooka.rockets.at(-1).radius===225);w.setWeaponLevel('bazooka',0);
-  w.setWeaponLevel('djigan',10);w.grantImmortal('djigan');enemy=e.spawner.createZombie(1800,2100,'vip');e.zombies.push(enemy);w.companion.update(.1);
-  check('Тимати стреляет из калаша',w.companion.bullets[0].damage===3&&w.companion.companionReload<.65);w.setWeaponLevel('djigan',0);clear();
-  w.setWeaponLevel('lux',10);w.grantImmortal('lux');check('Золотая аура TRUE ADAM',w.aura.aura.fillColor===0xffd36a);
+  w.setWeaponLevel('djigan',10);
+  check('Джиган ускоряет стрельбу',near(w.companion.fireRate,1.55));
+  w.grantImmortal('djigan');
+  check('Тимати даёт 80% скорострельности',near(w.companion.fireRate,1.8));
+  w.setWeaponLevel('djigan',0);clear();
+  w.setWeaponLevel('lux',10);w.grantImmortal('lux');check('Нимб и звук TRUE ADAM',p.playerSkin.list[0].texture.key==='halo'&&s.cache.audio.exists('angel0'));
+  check('Золотая аура TRUE ADAM',w.aura.aura.fillColor===0xffd36a);
   const front=e.spawner.createZombie(1860,2100,'vip'),back=e.spawner.createZombie(1340,2100,'vip');e.zombies.push(front,back);p.facing.set(1,0);w.aura.auraIn=999;w.aura.beamIn=3;for(let i=0;i<61;i++)w.aura.update(.05);
   check('Полоса бьёт только вперёд',front.health===82&&back.health===90);clear();weaponOff();
   m.levelZone.spawnLevelZone();
@@ -290,6 +326,7 @@ export function runRegression(a, report) {
   const hp=p.health;
   const kills=s.round.kills;
   d.updateDronePickup(0);
+  check('Предупреждение FPV видно',d.warning?.text==='СЕЙЧАС РВАНЕТ!');
   check('Подобранный FPV запускает запал с подсветкой',d.charge?.body===drone&&d.charge.glow.active&&e.zombies.length===3);
   d.updateDronePickup(.9);
   s.togglePause();
@@ -297,10 +334,11 @@ export function runRegression(a, report) {
   check('Пауза останавливает запал FPV',d.charge.elapsed===.9&&e.zombies.length===3);
   s.togglePause();
   d.updateDronePickup(.1);
-  check('Через секунду FPV убивает врагов вокруг игрока, включая VIP и врага со щитом',!drone.active&&!d.dronePickup&&e.zombies.length===1&&e.zombies[0]===outside);
-  check('Взрыв FPV сохраняет здоровье игрока и выдаёт награды за убийства',p.health===hp&&s.round.kills===kills+2&&m.pickups.chips.length===2&&m.pickups.powerCrystalPickups.length===1);
+  check('После взрыва предупреждение убрано',!d.warning);
+  check('FPV уничтожает врага со щитом, VIP теряет 5%',!drone.active&&!d.dronePickup&&e.zombies.length===2&&e.zombies.includes(outside)&&near(rearVip.health,85.5));
+  check('За выжившего босса нет награды',p.health===hp&&s.round.kills===kills+1&&m.pickups.chips.length===1&&m.pickups.powerCrystalPickups.length===0);
   d.updateDronePickup(0);
-  check('Подобранный FPV срабатывает один раз',s.round.kills===kills+2);
+  check('Подобранный FPV срабатывает один раз',s.round.kills===kills+1);
   const pointer=s.input.manager.pointers[1];pointer.wasTouch=true;pointer.isDown=true;pointer.position.set(450,650);c.handlePointerDown(pointer);
   check('Стик остаётся доступен после взрыва FPV',c.joystickPointerId===pointer.id);
   pointer.isDown=false;s.input.emit(Phaser.Input.Events.POINTER_UP,pointer);
@@ -314,16 +352,20 @@ export function runRegression(a, report) {
     arrows.every(i=>i.arrow.scaleX>1)&&arrows.some(i=>i.arrow.fillColor===0xffd36a&&!i.label.visible)
     &&arrows.some(i=>i.arrow.fillColor===0xb6ef42&&!i.label.visible)&&arrows.some(i=>i.label.visible&&i.label.text==='К'));
   m.station.body.setPosition(p.x,p.y);w.setWeaponLevel('bazooka',8);u.openUpgrader();
-  check('Пустой результат без свечения и лишней подсказки',!u.upgraderView.outputGlow.visible&&u.upgraderView.status.text==='');
+  check('Пустой результат и предупреждение о риске',!u.upgraderView.outputGlow.visible&&u.upgraderView.status.text.includes('исчезнет'));
   u.selectUpgraderWeapon('bazooka');
   check('Предмет в ячейке результата светится',u.upgraderView.outputGlow.visible);
   u.setUpgraderSlider(416);check('Апгрейдер ограничен уровнем 10',u.upgraderTargetLevel===10);
   const elapsed=s.round.elapsed;const life=m.coffins.items[0].life;s.update(0,1000);check('Меню останавливает мир',s.round.elapsed===elapsed&&m.coffins.items[0].life===life);
-  forceRoll(.25);check('Успех Апгрейдера',w.bazooka.level===10);
-  u.closeUpgrader();w.setWeaponLevel('bazooka',1);u.openUpgrader();u.selectUpgraderWeapon('bazooka');
+  check('Апгрейдер показывает иконку и уровень',u.upgraderView.inputIcon.texture.key==='bazooka'&&u.upgraderView.input.text==='УР. 8');
+  forceRoll(.25);check('Успех Апгрейдера',w.bazooka.level===10&&u.upgraderView.output.text==='УР. 10'&&u.upgraderView.headline.text==='УСПЕХ!');
+  u.closeUpgrader();w.setWeaponLevel('bazooka',1);w.setWeaponLevel('borat',1);u.openUpgrader();u.selectUpgraderWeapon('bazooka');
   check('Обычное оружие можно улучшать сразу после предыдущей попытки',u.upgraderView.rollLabel.text==='АПГРЕЙД'&&u.upgraderView.rollButton.input.enabled);
   forceRoll(.75);
-  check('Проигрыш удаляет последнее оружие',!w.hasWeapons()&&u.lastChanceAvailable);u.selectUpgraderWeapon('lastChance');
+  check('Проигрыш удаляет последнее оружие',!w.hasWeapons()&&u.lastChanceAvailable);
+  check('Проигрыш отображается при потере оружия',u.upgraderView.headline.text==='ПРОИГРЫШ');
+  u.selectUpgraderWeapon('lastChance');
+  check('Пассивка сохранена и не мешает последней ставке',w.borat.level===1&&!u.upgraderView.items.find(item=>item.weapon==='borat').button.visible);
   const riskItem=u.upgraderView.items.find(item=>item.weapon==='lastChance');
   check('Красная кнопка ставки показывает предупреждение',riskItem.button.fillColor===0xa42330&&riskItem.label.text==='ПОСТАВИТЬ СВОЮ ЖИЗНЬ'&&u.upgraderView.target.text==='ВЫ РИСКУЕТЕ ВОЗМОЖНОСТЬЮ ИГРАТЬ!!!');
   check('Трёхсекундный отсчёт блокирует запуск последней ставки',u.upgraderView.rollLabel.text==='ПОДОЖДИ 3 с'&&!u.upgraderView.rollButton.input.enabled);
@@ -339,12 +381,16 @@ export function runRegression(a, report) {
   weaponOff();clear();
   w.setWeaponLevel('bazooka',10);
   w.setWeaponLevel('djigan',1);
-  s.showUpgradeChoices();
+  const shuffle=Phaser.Utils.Array.Shuffle;
+  try {
+    Phaser.Utils.Array.Shuffle=choices=>choices.sort((a,b)=>Number(b==='slap')-Number(a==='slap'));
+    s.showUpgradeChoices();
+  } finally { Phaser.Utils.Array.Shuffle=shuffle; }
   const slapChoice=s.upgradeChoices.indexOf('slap');
   check('Шлепок доступен при получении уровня',slapChoice>=0);
   s.chooseUpgrade(slapChoice);
   w.setWeaponLevel('lux',1);
-  check('Шлепок занимает одну из трёх ячеек',w.slap.level===1&&w.aura.level===0&&h.weaponSlots.icons.some(icon=>icon.name==='slap'&&icon.visible));
+  check('Пассивка не занимает слот оружия',w.slap.level===1&&w.aura.level===1&&h.weaponSlots.icons.some(icon=>icon.name==='slap'&&icon.visible));
   const left=e.spawner.createZombie(p.x-110,p.y-36,'normal');
   const right=e.spawner.createZombie(p.x+110,p.y-36,'normal');
   const below=e.spawner.createZombie(p.x,p.y+36,'normal');
@@ -358,8 +404,8 @@ export function runRegression(a, report) {
   m.pickups.dropPowerCrystal(p.x,p.y);
   const slapCrystal=m.pickups.powerCrystalPickups.at(-1);
   s.openCrystalMenu(slapCrystal);
-  s.chooseImmortal(3);
-  check('Кристалл выдаёт Жоски шлепок с красными взмахами',!slapCrystal.active&&w.slap.color===SLAP_ARCANA_COLOR&&w.weaponName('slap')==='Жоски шлепок');
+  s.chooseImmortal(s.heldWeapons().indexOf('slap'));
+  check('Кристалл выдаёт Жоски шлепок с красными взмахами',!slapCrystal.active&&w.slap.color===SLAP_ARCANA_COLOR&&w.weaponName('slap')==='ЖОСКИ ШЛЕПОК');
   clear();
   const arcanaTarget=e.spawner.createZombie(p.x-215,p.y-36,'normal');
   e.zombies.push(arcanaTarget);
@@ -376,7 +422,7 @@ export function runRegression(a, report) {
   s.round.elapsed=120;
   fixedRandom(.05,()=>e.spawner.spawnAtEdge('normal'));
   fixedRandom(.1,()=>e.spawner.spawnAtEdge('normal'));
-  check('С 2:00 синий вариант получает 2 ХП при броске ниже 10%',e.zombies.at(-2)?.maxHealth===2&&e.zombies.at(-2).body.getAt(2).fillColor===0x70bdff&&e.zombies.at(-1)?.maxHealth===1);
+  check('С 2:00 синий вариант получает 2 ХП при броске ниже 10%',e.zombies.at(-2)?.maxHealth===2&&e.zombies.at(-2).body.getByName('sprite').texture.key==='zombieBlue'&&e.zombies.at(-1)?.maxHealth===1);
   clear();
   const dropTestMagnet=()=>fixedRandom(.005,()=>m.pickups.tryDropMagnet(p.x,p.y));
   const magnetCount=m.pickups.magnets.length;
@@ -389,5 +435,120 @@ export function runRegression(a, report) {
   m.pickups.collectMapPickups();m.pickups.collectChips(.1);
   check('Магнит тянет дальние чипсы к игроку',farChip.x<chipStartX);
   clear();
+  weaponOff();
+  for (const key of ['cheese','soda','cutter']) w.setWeaponLevel(key,10);
+  const target=e.spawner.createZombie(p.x+100,p.y,'mega');
+  target.health=200;
+  e.zombies.push(target);
+  w.grantImmortal('cutter');
+  w.snacks.update(.01);
+  check('Четыре диска и выстрел Сырной пушки',w.snacks.discs.length===4&&target.health===177);
+  check('ГАЗЯВА летит до появления лужи',!!w.snacks.bottle&&!target.slowed);
+  w.setWeaponLevel('cheese',0);w.setWeaponLevel('cutter',0);
+  for(let i=0;i<9;i++)w.snacks.update(.05);
+  check('ГАЗЯВА замедляет при приземлении',target.slowed);
+  check('У колы есть пена и пузырьки',w.snacks.puddle.fillColor===0x381309&&w.snacks.fizz.active);
+  const oldFoam=w.snacks.fizz;
+  w.setWeaponLevel('cheese',0);w.setWeaponLevel('cutter',0);
+  w.grantImmortal('soda');
+  for(let i=0;i<40;i++)w.snacks.update(.05);
+  check('Пена исчезает с лужей',!oldFoam.active);
+  check('Ментос наносит четыре тика и взрыв',target.health===153&&!target.slowed);
+  weaponOff();
+  const neighbors=[110,130,160].map(x=>e.spawner.createZombie(p.x+x,p.y,'mega'));
+  e.zombies.push(...neighbors);
+  w.setWeaponLevel('cheese',10);w.grantImmortal('cheese');w.snacks.update(.01);
+  check('Фондю задевает двух ближайших',target.health===130&&neighbors.map(n=>n.health).join()==='6.5,6.5,18');
+  weaponOff();clear();
+  w.setWeaponLevel('borat',1);
+  p.health=6;
+  w.borat.update(29);
+  check('До 30 секунд регенерации нет',p.health===6&&!w.hasWeapons());
+  w.borat.update(1);
+  check('Борат восстанавливает 1 ХП',p.health===7);
+  w.setWeaponLevel('borat',10);w.grantImmortal('borat');
+  w.borat.update(8);
+  check('Второе дыхание лечит каждые 8 секунд',p.health===8);
+  weaponOff();clear();p.health=10;
+  for(const [kind,hp] of [['courier',12],['salt',16],['lid',24]]) {
+    const unit=e.spawner.createZombie(p.x+150,p.y,kind);
+    e.zombies.push(unit);e.moveZombies(.05);
+    check(kind+' готовит атаку или поднимает щит',unit.health===hp&&!!(unit.pattern||unit.shield?.visible));
+    if(kind==='lid'){
+      e.damageZombie(0,4);e.damageZombie(0,4,{x:p.x+200,y:p.y});
+      check('Крышка блокирует половину только спереди',unit.health===18);
+      e.moveZombies(3);
+      check('Через три секунды щит опущен',!unit.shield.visible);
+    }
+    clear();
+  }
+  e.spawner.introduced.clear();e.spawner.nextStaff=300;
+  for(const [time,kind] of [[300,'courier'],[420,'salt'],[540,'lid']]){
+    s.round.elapsed=time;spawnWithRoll(.95);
+    check('Знакомство с '+kind+' на '+time,e.zombies[0]?.kind===kind);
+    clear();
+  }
+  s.cameras.main.centerOn(p.x,p.y);s.cameras.main.preRender();
+  for(let i=0;i<120;i++)e.zombies.push(e.spawner.createZombie(p.x+600,p.y+i,'normal'));
+  for(let i=0;i<80;i++)m.pickups.dropChips(p.x+610,p.y+i);
+  const hiddenEnemy=e.zombies[0],hiddenChip=m.pickups.chips[0],before=hiddenEnemy.body.x;
+  e.moveZombies(.05);m.pickups.collectChips(.05);
+  check('За экраном скрыты 120 врагов и 80 пачек, движение продолжается',
+    hiddenEnemy.body.x<before&&e.zombies.every(unit=>!unit.body.visible)&&m.pickups.chips.every(chip=>!chip.visible));
+  hiddenEnemy.body.setPosition(p.x+120,p.y);hiddenChip.setPosition(p.x+115,p.y);
+  e.moveZombies(.05);m.pickups.collectChips(0);
+  check('После возврата в кадр враг и пачка снова видны',hiddenEnemy.body.visible&&hiddenChip.visible);
+  clear();
+  s.round.elapsed=240;
+  w.setWeaponLevel('bazooka',9);
+  s.showUpgradeChoices();
+  check('После 4:00 гарантирован выбор для выхода на 10-й уровень',s.upgradeChoices.includes('bazooka'));
+  s.chooseUpgrade(s.upgradeChoices.indexOf('bazooka'));
+  weaponOff();
+  const xpThreshold=s.round.nextLevelXp,playerLevel=s.round.level;
+  for(let i=0;i<20;i++)s.round.grantLevel();
+  check('Порог опыта ограничен 48',s.round.nextLevelXp===48);
+  s.round.nextLevelXp=xpThreshold;s.round.level=playerLevel;
+  e.spawner.vipCount=3;e.spawner.nextVipAt=660;
+  s.round.elapsed=660;e.updateEvents();
+  check('Диспетчер в 11:00',e.zombies[0].health===760);
+  s.round.elapsed=840;e.updateEvents();
+  check('Директор в 14:00',e.zombies.length===1&&e.zombies[0].health===1100);
+  const director=e.zombies[0];
+  director.body.setPosition(p.x,p.y);
+  d.spawnDronePickup();d.dronePickup.setPosition(p.x,p.y);d.updateDronePickup(0);d.updateDronePickup(1.01);
+  check('Урон FPV ограничен 25 ХП',director.health===1075);
+  const oldXp=s.round.experience;
+  m.pickups.dropChips(p.x,p.y);m.pickups.collectChips(0);
+  check('После 4:00 опыт удвоен',s.round.experience===oldXp+2);
+  w.setWeaponLevel('guy',10);
+  const guy=w.followers.sprites.get('guy');
+  w.followers.update(.2);
+  check('ПРОСТОЙ ПАРЕНЬ следует без урона',guy.x!==p.x&&director.health===1075);
+  const extraTarget=e.spawner.createZombie(p.x+90,p.y,'vip');
+  const extraHealth=extraTarget.health;
+  e.zombies.push(extraTarget);
+  w.grantImmortal('guy');w.followers.update(.05);
+  check('Лазер начинает у игрока без мгновенного урона',director.health===1075);
+  for(let i=0;i<4;i++)w.followers.update(.05);
+  check('Лучи плавно переходят между целями',director.health===1057&&extraTarget.health===extraHealth);
+  for(let i=0;i<6;i++)w.followers.update(.05);
+  check('Аркана парня меняет текстуру и включает лазеры',director.health===1057&&guy.texture.key==='arc-guy');
+  check('Лучи переходят на вторую цель и уходят на перезарядку',extraTarget.health===extraHealth-18&&w.followers.laserIn>0);
+  w.followers.laserIn=0;
+  w.followers.update(.02);
+  e.zombies.splice(e.zombies.indexOf(director),1);
+  for(let i=0;i<8;i++)w.followers.update(.05);
+  check('После исчезновения цели лазер перенаводится',extraTarget.health===extraHealth-36&&director.health===1057);
+  e.zombies.unshift(director);
+  e.zombies.splice(e.zombies.indexOf(extraTarget),1);
+  extraTarget.body.destroy();
+  w.setWeaponLevel('guy',0);
+  check('Потерянный спутник исчезает',!guy.active);
+  const score=s.round.score,xp=s.round.experience;
+  e.killZombie(0);
+  check('Бонус 100 без опыта',s.round.score===score+100&&s.round.experience===xp);
+  s.round.elapsed=899.99;s.round.state='playing';s.update(0,50);
+  check('Победа ровно на 15:00',s.round.state==='ended'&&s.round.elapsed===900&&s.overlay.list.some(t=>t.text?.includes('ПОБЕДА')));
   return results;
 }

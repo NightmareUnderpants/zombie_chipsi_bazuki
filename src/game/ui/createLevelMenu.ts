@@ -1,95 +1,200 @@
+import { BONUS_ACTIONS, type RunProgress } from '../run/RunProgress';
 import type Phaser from 'phaser';
-import {
-  COLORS,
-  UI_FONT_FAMILY,
-  UI_HEIGHT,
-  UI_MONO_FONT_FAMILY,
-  UI_SCALE,
-  UI_WIDTH,
-  UPGRADE_CHOICE_COUNT,
-} from '../settings/screen';
-import { LUX_TICK_INTERVAL, SLAP_COOLDOWN } from '../settings/weapons';
-import { bindButton } from '../input/buttons';
+import { UI_FONT_FAMILY, UI_HEIGHT, UI_SCALE, UI_WIDTH } from '../settings/screen';
+import { PASSIVES, LUX_TICK_INTERVAL, SLAP_COOLDOWN } from '../settings/weapons';
+import { bindButton, isPointerPressed } from '../input/buttons';
 import type { Weapons, WeaponChoice } from '../weapons/Weapons';
+import { backdrop, GOLD, INK, MINT, pixelButton, plate } from './pixelUi';
 
-type DescriptionRow = { text: string; changed?: boolean };
-const IMPROVED_STAT_COLOR = '#b6ef42';
+const info: Record<WeaponChoice, [string, string]> = {
+  bazooka: ['Ракетница', 'Ракеты взрываются в толпе врагов.'],
+  guy: ['Спутник', 'Просто простой парень'],
+  djigan: ['Пассивка', 'Ускоряет стрельбу на 10%.'],
+  borat: ['Пассивка', 'Восстанавливает 1 ХП каждые 30 секунд.'],
+  lux: ['Аура', 'Обжигает врагов вокруг тебя.'],
+  slap: ['Ближний бой', 'Бьёт слева и справа двумя взмахами.'],
+  cutter: ['Диски', 'Режет врагов на пути туда и обратно.'],
+  soda: ['По площади', 'Лужа ранит и замедляет врагов.'],
+  cheese: ['Пушка', 'Бьёт врага с наибольшим запасом ХП.'],
+};
+
+interface MenuActions {
+  round: RunProgress;
+  canRefresh: boolean;
+  refresh(): void;
+  skip(): void;
+  bonus(): void;
+}
+
+function addActions(scene: Phaser.Scene, overlay: Phaser.GameObjects.Container, actions: MenuActions): void {
+  const { round, canRefresh } = actions;
+  function button(x: number, title: string, free: boolean, enabled: boolean, click: () => void) {
+    const offer = !free && !round.bonusClaimed && enabled;
+    const active = enabled && (free || offer || round.bonusActions > 0);
+    const y = 658;
+    const { frame, hit } = pixelButton(scene, x, y, 216, 54, 0x323054, active ? 0xaca3ea : 0x595873);
+    const suffix = !free && !offer ? ' ×' + round.bonusActions : '';
+    const label = scene.add.text(x - (offer ? 34 : 0), y, title + suffix, {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '17px',
+      color: active ? '#fff7dc' : '#aaa7ba',
+    }).setOrigin(0.5);
+    if (active) bindButton(hit, offer ? actions.bonus : click);
+    else { hit.disableInteractive(); frame.setAlpha(0.5); }
+    overlay.add([frame, hit, label]);
+    if (offer) overlay.add(scene.add.text(x + 67, y, 'AD +' + BONUS_ACTIONS, {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '15px',
+      backgroundColor: '#ffcf65', color: '#231830', padding: { x: 5, y: 3 },
+    }).setOrigin(0.5));
+  }
+  button(124, 'ОБНОВИТЬ', round.refreshAvailable, canRefresh, actions.refresh);
+  button(356, 'ПРОПУСТИТЬ', round.skipAvailable, true, actions.skip);
+  overlay.add(scene.add.text(240, 721, '', {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px',
+  }).setOrigin(0.5).setName('adStatus'));
+}
 
 export function createLevelMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Layer, weapons: Weapons,
-  level: number, choices: readonly WeaponChoice[], onChoose: (index: number) => void): Phaser.GameObjects.Container {
-  const centerX = UI_WIDTH / 2;
-  const shade = scene.add.rectangle(centerX, UI_HEIGHT / 2, UI_WIDTH, UI_HEIGHT, 0x0e1d17, 0.92).setInteractive();
-  const heading = scene.add.text(centerX, 40, `УРОВЕНЬ ${level}\nВЫБЕРИ ОРУЖИЕ`, {
-    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '26px', fontStyle: 'bold', color: COLORS.yellow, align: 'center',
-  }).setOrigin(0.5, 0);
-  const hint = scene.add.text(centerX, 112, 'Прокачай оружие или найми компаньона.\nОдин выбор за уровень.', {
-    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream, align: 'center',
-  }).setOrigin(0.5, 0);
-  const overlay = scene.add.container(0, 0, [shade, heading, hint]).setDepth(10).addToDisplayList(ui);
-  for (let index = 0; index < UPGRADE_CHOICE_COUNT; index += 1) {
-    const y = 246 + index * 192;
-    const weapon = choices[index];
-    const available = weapon !== undefined;
-    const hiring = weapon !== undefined && weapons.weaponLevel(weapon) === 0;
-    const card = scene.add.rectangle(centerX, y, 432, 172, 0x253c30)
-      .setStrokeStyle(2, available ? 0xffd36a : 0x57704e);
-    if (available) {
-      card.setInteractive({ useHandCursor: true });
-      card.on('pointerover', () => card.setFillStyle(0x36523c));
-      card.on('pointerout', () => card.setFillStyle(0x253c30));
-      bindButton(card, () => onChoose(index));
+  choices: readonly WeaponChoice[], onChoose: (index: number) => void, actions?: MenuActions): Phaser.GameObjects.Container {
+  const shade = scene.add.rectangle(240, 400, UI_WIDTH, UI_HEIGHT, INK).setInteractive();
+  const overlay = scene.add.container(0, 0, [shade, backdrop(scene, 0.43)]).setDepth(10).addToDisplayList(ui);
+  const positions = choices.map((_, i) => UI_WIDTH / 2 + (i - (choices.length - 1) / 2) * 156);
+  const glow = scene.add.graphics();
+  const particles = scene.add.graphics();
+  const bubble = plate(scene, 240, 512, 460, 172, 0xfff5dc, 0xfff5dc);
+  const pointer = scene.add.graphics().fillStyle(0xfff5dc).fillTriangle(-20, 0, 0, -20, 20, 0).setY(428);
+  const number = scene.add.text(82, 512, '', {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: '900', fontSize: '76px',
+  }).setOrigin(0.5);
+  const details = scene.add.text(156, 512, '', {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '20px', fontStyle: 'bold',
+    color: '#211e35', lineSpacing: 8, wordWrap: { width: 292 },
+  }).setOrigin(0, 0.5);
+  const cloud = scene.add.container(0, 0, [bubble, pointer, number, details]).setVisible(false);
+  overlay.add([glow, cloud]);
+  const icons: Phaser.GameObjects.Image[] = [];
+  let selected = -1;
+  let touched = -1;
+  const show = (index: number) => {
+    if (selected === index) return;
+    if (selected < 0) pointer.x = positions[index];
+    selected = index;
+    const key = choices[index];
+    const level = weapons.weaponLevel(key);
+    cloud.setVisible(true);
+    number.setText(String(level + 1)).setColor(level ? '#a44716' : '#086354');
+    details.setText(level ? describeWeapon(weapons, key).join('\n') : info[key][1]);
+    details.setScale(Math.min(1, 136 / details.height));
+  };
+  choices.forEach((weapon, index) => {
+    const x = positions[index];
+    const level = weapons.weaponLevel(weapon);
+    const companion = PASSIVES.includes(weapon);
+    const accent = companion ? 0x62c5ff : level ? GOLD : MINT;
+    const [type] = info[weapon];
+    const tile = plate(scene, x, 300, 146, 196, companion ? 0x18345b : level ? 0x412b27 : 0x113c40, accent);
+    const title = scene.add.text(x, 232, weapons.weaponName(weapon), {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontStyle: 'bold', fontSize: '17px', color: '#fff8e4',
+    }).setOrigin(0.5);
+    title.setScale(Math.min(1, 134 / title.width));
+    const category = scene.add.text(x, 258, type.toUpperCase(), {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '12px', fontStyle: 'bold',
+      color: companion ? '#9addff' : level ? '#ffce67' : '#69ffda',
+    }).setOrigin(0.5);
+    const icon = scene.add.image(x, 333, weapon).setDisplaySize(96, 96);
+    icons.push(icon);
+    overlay.add([tile, title, category, icon]);
+    if (!level) {
+      overlay.add(scene.add.text(x, 179, 'NEW!', {
+        resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '24px', fontStyle: '900',
+        color: companion ? '#9addff' : '#86ffe1', stroke: '#103c3b', strokeThickness: 5,
+      }).setOrigin(0.5));
     }
-    const title = scene.add.text(40, y - 72, weapon ? weapons.weaponName(weapon) : '—', {
-      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '21px', fontStyle: 'bold', color: COLORS.yellow,
+    const hit = scene.add.rectangle(x, 300, 146, 196, INK, 0).setInteractive({ useHandCursor: true });
+    let pressed: number | undefined;
+    hit.on('pointerover', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) show(index); });
+    hit.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!isPointerPressed(p)) return;
+      show(index);
+      if (!p.wasTouch || touched === index) pressed = p.id;
+      touched = p.wasTouch ? index : -1;
     });
-    const category = scene.add.text(40, y - 43, weapon === 'djigan' ? 'КОМПАНЬОН' : weapon === 'lux' ? 'ОРУЖИЕ · АУРА' : 'ОРУЖИЕ', {
-      resolution: UI_SCALE, fontFamily: UI_MONO_FONT_FAMILY, fontSize: '12px', color: COLORS.muted,
+    hit.on('pointerout', () => { pressed = undefined; });
+    hit.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (pressed === p.id && selected === index) onChoose(index);
+      pressed = undefined;
     });
-    const description = describeWeapon(weapons, weapon).map((row, rowIndex) =>
-      scene.add.text(40, y - 20 + rowIndex * 22, row.text, {
-        resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px',
-        color: row.changed ? IMPROVED_STAT_COLOR : COLORS.cream, fontStyle: row.changed ? 'bold' : 'normal',
-      }));
-    const keyHint = scene.add.text(440, y - 67, available ? `[ ${index + 1} ] ${hiring ? weapon === 'djigan' ? 'НАНЯТЬ' : 'ВЗЯТЬ' : 'ПРОКАЧАТЬ'}` : 'ПУСТО', {
-      resolution: UI_SCALE, fontFamily: UI_MONO_FONT_FAMILY, fontSize: '14px', color: available ? COLORS.yellow : COLORS.muted,
-    }).setOrigin(1, 0);
-    overlay.add([card, title, category, ...description, keyHint]);
-  }
+    overlay.add(hit);
+  });
+  overlay.add(particles);
+  if (actions) addActions(scene, overlay, actions);
+  // При выборе уровня игровая шкала времени приостановлена.
+  const animate = (_time: number, delta: number) => {
+    const t = scene.time.now / 1000;
+    if (selected >= 0) pointer.x += (positions[selected] - pointer.x) * (1 - Math.exp(-delta / 42));
+    glow.clear();
+    particles.clear();
+    icons.forEach((icon, i) => {
+      const active = selected === i;
+      const size = active ? 108 : 96;
+      icon.setDisplaySize(size, size);
+      if (weapons.weaponLevel(choices[i])) return;
+      const pulse = Math.sin(t * 3 + i);
+      icon.y = 333 + pulse * 4;
+      for (let halo = 1; halo <= 4; halo++) {
+        const d = halo * 3;
+        glow.fillStyle(PASSIVES.includes(choices[i]) ? 0x62c5ff : MINT, 0.09 + pulse * 0.025).fillRoundedRect(icon.x - 73 - d, 202 - d, 146 + d * 2, 196 + d * 2, 10);
+      }
+      for (let j = 0; j < 6; j++) {
+        const phase = (t * 0.55 + j / 6) % 1;
+        const x = icon.x + (j % 2 ? 1 : -1) * (45 + 17 * Math.sin(j * 3 + t));
+        const y = 390 - phase * 108;
+        particles.fillStyle(0xabffeb, Math.sin(phase * Math.PI))
+          .fillRect(x - 4, y - 1, 9, 3).fillRect(x - 1, y - 4, 3, 9);
+      }
+    });
+  };
+  scene.events.on('update', animate);
+  overlay.once('destroy', () => scene.events.off('update', animate));
   return overlay;
 }
 
-function describeWeapon(weapons: Weapons, weapon?: WeaponChoice): DescriptionRow[] {
-  if (!weapon) return [{ text: 'Нет другого оружия' }];
+function describeWeapon(weapons: Weapons, weapon: WeaponChoice): string[] {
   const level = weapons.weaponLevel(weapon);
   const nextLevel = level + 1;
-  const action = weapon === 'djigan' ? 'Нанять' : 'Получить';
-  const levelRow = { text: level === 0 ? `${action} · уровень 1` : `Уровень ${level} → ${nextLevel}` };
-  const stat = (label: string, current: number, next: number, digits = 0, unit = ''): DescriptionRow => {
-    const changed = level > 0 && current !== next;
-    const previous = changed ? `${current.toFixed(digits)} → ` : '';
-    return { text: `${label}: ${previous}${next.toFixed(digits)}${unit}`, changed };
+  const stat = (label: string, current: number, next: number, digits = 0, unit = '') => {
+    const format = (v: number) => v.toFixed(digits).replace('.', ',');
+    const before = current === next ? '' : format(current) + ' → ';
+    return label + '   ' + before + format(next) + unit;
   };
   switch (weapon) {
     case 'bazooka': {
       const { bazooka } = weapons;
       const next = bazooka.stats(nextLevel);
-      return [levelRow, stat('Перезарядка', bazooka.shotCooldown, next.shotCooldown, 2, ' с'),
+      return [stat('Интервал', bazooka.shotCooldown, next.shotCooldown, 2, ' с'),
         stat('Радиус', bazooka.blastRadius, next.blastRadius), stat('Ракет', bazooka.salvoRockets, next.salvoRockets)];
     }
-    case 'djigan': {
-      const { companion } = weapons;
-      return [levelRow, { text: 'Ходит рядом, стреляет сам' },
-        stat('Перезарядка', companion.cooldown(level), companion.cooldown(nextLevel), 2, ' с')];
-    }
+    case 'guy':
+      return [info.guy[1]];
+    case 'djigan':
+      return [stat('Скорострельность', weapons.companion.bonus(level), weapons.companion.bonus(nextLevel), 0, '%')];
     case 'lux': {
       const current = weapons.aura.stats(level);
       const next = weapons.aura.stats(nextLevel);
-      return [levelRow, stat('Радиус', current.radius, next.radius), stat('Урон за импульс', current.damage, next.damage, 1),
-        { text: `Импульс каждые ${LUX_TICK_INTERVAL.toFixed(2)} с` }];
+      return [stat('Радиус', current.radius, next.radius), stat('Урон', current.damage, next.damage, 1),
+        stat('Интервал', LUX_TICK_INTERVAL, LUX_TICK_INTERVAL, 2, ' с')];
+    }
+    case 'borat':
+      return [stat('+1 ХП каждые', weapons.borat.interval(level), weapons.borat.interval(nextLevel), 0, ' с')];
+    case 'cutter':
+    case 'cheese':
+    case 'soda': {
+      const current = weapons.snacks.stats(weapon, level);
+      const next = weapons.snacks.stats(weapon, nextLevel);
+      return [stat('Урон', current.damage, next.damage),
+        stat(weapon === 'cheese' ? 'Интервал' : next.label, current.value, next.value, weapon === 'cheese' ? 1 : 0, weapon === 'cheese' ? ' с' : '')];
     }
     case 'slap':
-      return [levelRow, { text: 'Два взмаха над игроком' },
-        stat('Урон за взмах', weapons.slap.damageAt(level), weapons.slap.damageAt(nextLevel), 1),
-        stat('Перезарядка', SLAP_COOLDOWN, SLAP_COOLDOWN, 2, ' с')];
+      return [stat('Урон', weapons.slap.damageAt(level), weapons.slap.damageAt(nextLevel), 1),
+        stat('Интервал', SLAP_COOLDOWN, SLAP_COOLDOWN, 2, ' с')];
   }
 }

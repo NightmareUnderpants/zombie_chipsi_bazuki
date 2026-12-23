@@ -1,3 +1,4 @@
+import { impact, playCue } from '../combatEffects';
 import type Phaser from 'phaser';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import type { Player } from '../player/Player';
@@ -18,7 +19,7 @@ export class Slap {
   private cooldown = 0;
   private swing?: Swing;
 
-  constructor(scene: Phaser.Scene, world: Phaser.GameObjects.Layer,
+  constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
     private readonly player: Player, private readonly enemies: EnemySystem) {
     this.effect = scene.add.graphics().setDepth(4).addToDisplayList(world);
   }
@@ -40,9 +41,9 @@ export class Slap {
     }
   }
 
-  update(seconds: number): void {
+  update(seconds: number, fireStep = seconds): void {
     if (this.level === 0) return;
-    this.cooldown = Math.max(0, this.cooldown - seconds);
+    this.cooldown = Math.max(0, this.cooldown - fireStep);
     if (this.swing) {
       this.swing.elapsed += seconds;
       if (this.swing.elapsed < SLAP_SWING_SECONDS) {
@@ -69,6 +70,8 @@ export class Slap {
   private startSwing(side: Side): void {
     const x = this.player.x + side * SLAP_OFFSET_X;
     const y = this.player.y - SLAP_OFFSET_Y;
+    impact(this.scene, this.world, 'slap', x, y, this.radiusX * 2, side === -1);
+    playCue(this.scene, 'slap');
     this.swing = { x, y, side, elapsed: 0 };
     this.drawSwing(this.swing);
     const damage = this.damageAt(this.level);

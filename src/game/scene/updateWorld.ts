@@ -7,6 +7,7 @@ import type { MapObjects } from '../world/MapObjects';
 import type { Drone } from '../weapons/Drone';
 import type { Controls } from '../input/Controls';
 import type { GameHud } from '../ui/GameHud';
+import { RUN_SECONDS } from '../settings/factory';
 import type { RunProgress } from '../run/RunProgress';
 
 export interface WorldSystems {
@@ -22,7 +23,8 @@ export interface WorldSystems {
 export function updateWorld(round: RunProgress, systems: WorldSystems, seconds: number): void {
   const { player, enemies, weapons, map, drone, controls, hud } = systems;
   round.elapsed += seconds;
-  weapons.bazooka.reload = Math.max(0, weapons.bazooka.reload - seconds);
+  const fireStep = seconds * weapons.companion.fireRate;
+  weapons.bazooka.reload = Math.max(0, weapons.bazooka.reload - fireStep);
   player.updateTimers(seconds);
   enemies.refreshVampireDrain();
   player.move(controls.direction(), seconds, map.coffins.helper?.kind === 'woman' ? HELPER_SPEED_FACTOR : 1);
@@ -31,14 +33,16 @@ export function updateWorld(round: RunProgress, systems: WorldSystems, seconds: 
   map.updateEvents(seconds);
   map.coffins.updateHelper(seconds);
   weapons.bazooka.aimAndShoot();
-  weapons.companion.update(seconds);
   enemies.spawner.updateSpawn(seconds);
   enemies.moveZombies(seconds);
   if (round.state !== 'playing') return;
   weapons.bazooka.moveRockets(seconds);
-  weapons.companion.moveBullets(seconds);
   weapons.aura.update(seconds);
-  weapons.slap.update(seconds);
+  weapons.slap.update(seconds, fireStep);
+  weapons.snacks.update(seconds, fireStep);
+  weapons.borat.update(seconds);
+  weapons.followers.update(seconds);
+  if (round.elapsed >= RUN_SECONDS) return;
   map.pickups.collectChips(seconds);
   if (round.state === 'playing') {
     map.pickups.collectMapPickups();

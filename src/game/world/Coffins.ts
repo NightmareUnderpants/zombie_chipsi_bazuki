@@ -1,3 +1,5 @@
+import { updateVisibility } from '../shared/updateVisibility';
+import { follow } from '../weapons/Followers';
 import Phaser from 'phaser';
 import { UI_SCALE } from '../settings/screen';
 import {
@@ -8,11 +10,8 @@ import {
   HELPERS,
   HELPER_ATTACK_FACTOR,
   HELPER_COLORS,
-  HELPER_FOLLOW_OFFSET,
-  HELPER_FOLLOW_RESPONSE,
   HELPER_HEAL_AMOUNT,
   HELPER_HEAL_INTERVAL,
-  HELPER_NAMES,
   HELPER_SECONDS,
   HELPER_SPEED_FACTOR,
   MAP_OBJECT_WORLD_MARGIN,
@@ -25,7 +24,7 @@ import type { Player } from '../player/Player';
 import type { State } from '../run/RunProgress';
 
 export type HelperKind = 'lenin' | 'mafanya' | 'woman';
-export type Helper = { body: Phaser.GameObjects.Container; kind: HelperKind; remaining: number; healIn: number };
+export type Helper = { body: Phaser.GameObjects.Image; kind: HelperKind; remaining: number; healIn: number };
 export type Coffin = { body: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text; life: number };
 
 interface CoffinHooks {
@@ -47,7 +46,8 @@ export class Coffins {
     let expiredCoffins = 0;
     for (let i = this.items.length - 1; i >= 0; i -= 1) {
       const coffin = this.items[i]; coffin.life -= seconds;
-      coffin.label.setText(`ГРОБ · ${Math.max(0, Math.ceil(coffin.life))} с`);
+      updateVisibility(coffin.body, 68);
+      if (coffin.body.visible) coffin.label.setText(`ГРОБ · ${Math.max(0, Math.ceil(coffin.life))} с`);
       if (coffin.life > 0) continue;
       coffin.body.destroy(); this.items.splice(i, 1); expiredCoffins += 1;
     }
@@ -85,10 +85,6 @@ export class Coffins {
     return this.hooks.state() === 'playing' && this.nearbyCoffin() !== undefined;
   }
 
-  helperName(kind: HelperKind): string {
-    return HELPER_NAMES[kind];
-  }
-
   helperEffect(kind: HelperKind): string {
     return kind === 'lenin' ? `АТАКА ×${HELPER_ATTACK_FACTOR.toLocaleString('ru-RU')}`
       : kind === 'mafanya' ? 'ЛЕЧЕНИЕ' : `СКОРОСТЬ ×${HELPER_SPEED_FACTOR.toLocaleString('ru-RU')}`;
@@ -103,35 +99,35 @@ export class Coffins {
     this.hooks.onInteractions();
   }
 
+  private dismissHelper(): void {
+    if (!this.helper) return;
+    const { body } = this.helper;
+    this.helper = undefined;
+    this.player.setHelperHighlight();
+    this.scene.tweens.add({ targets: body, y: body.y - 36, alpha: 0, scale: 0.25,
+      duration: 420, ease: 'Cubic.In', onComplete: () => body.destroy() });
+  }
+
   private spawnHelper(kind: HelperKind): void {
-    this.helper?.body.destroy();
+    this.dismissHelper();
+    const texture = { lenin: 'scout', mafanya: 'medic', woman: 'runner' }[kind];
+    const body = this.scene.add.image(this.player.x, this.player.y, texture)
+      .setDisplaySize(44, 44).setDepth(2.9).addToDisplayList(this.world);
     const color = HELPER_COLORS[kind];
-    const body = this.scene.add.container(this.player.x + HELPER_FOLLOW_OFFSET.x, this.player.y + HELPER_FOLLOW_OFFSET.y, [
-      this.scene.add.circle(0, 0, 25, color, 0.1).setStrokeStyle(2, color),
-      this.scene.add.rectangle(0, 11, 26, 23, color), this.scene.add.circle(0, -6, 15, 0xe0b28d),
-      this.scene.add.ellipse(0, -17, 28, 7, kind === 'woman' ? 0x7b4a2f : 0x47352a),
-      this.scene.add.text(0, -34, this.helperName(kind), { resolution: UI_SCALE, fontSize: '11px', color: '#fff1b1',
-        stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
-    ]).setDepth(3).addToDisplayList(this.world);
-    if (kind === 'lenin') body.add(this.scene.add.triangle(0, 6, -6, -6, 6, -6, 0, 6, 0x6b3723));
-    if (kind === 'mafanya') body.add(this.scene.add.text(0, 9, '+', { fontSize: '21px', color: '#15271e' }).setOrigin(0.5));
-    if (kind === 'woman') body.add(this.scene.add.ellipse(14, -4, 9, 29, 0x7b4a2f));
     this.helper = { body, kind, remaining: HELPER_SECONDS, healIn: HELPER_HEAL_INTERVAL };
     this.player.setHelperHighlight(color);
-    floatText(this.scene, this.world, this.player.x, this.player.y - 55, `${this.helperName(kind)}: ${this.helperEffect(kind)} на ${HELPER_SECONDS} с!`, '#ffdf6a');
+    floatText(this.scene, this.world, this.player.x, this.player.y - 94, `${this.helperEffect(kind)} на ${HELPER_SECONDS} с!`, '#ffdf6a');
   }
 
   updateHelper(seconds: number): void {
     const helper = this.helper;
     if (!helper) return;
+    follow(helper.body, this.player, seconds, 3);
     helper.remaining -= seconds;
     if (helper.remaining <= 0) {
-      helper.body.destroy(); this.helper = undefined;
-      this.player.setHelperHighlight();
+      this.dismissHelper();
       return;
     }
-    helper.body.x = Phaser.Math.Linear(helper.body.x, this.player.x + HELPER_FOLLOW_OFFSET.x, 1 - Math.exp(-HELPER_FOLLOW_RESPONSE * seconds));
-    helper.body.y = Phaser.Math.Linear(helper.body.y, this.player.y + HELPER_FOLLOW_OFFSET.y, 1 - Math.exp(-HELPER_FOLLOW_RESPONSE * seconds));
     if (helper.kind !== 'mafanya') return;
     helper.healIn -= seconds;
     if (helper.healIn <= 0) { this.hooks.healPlayer(HELPER_HEAL_AMOUNT); helper.healIn = HELPER_HEAL_INTERVAL; }

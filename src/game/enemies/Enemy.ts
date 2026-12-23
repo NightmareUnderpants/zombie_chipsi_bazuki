@@ -1,3 +1,4 @@
+import { STAFF, BOSSES, type Staff } from '../settings/factory';
 import Phaser from 'phaser';
 import {
   BLUE_ZOMBIE_HEALTH_MULTIPLIER,
@@ -29,12 +30,22 @@ import { WORLD } from '../settings/world';
 import { createEnemyBody } from './createEnemyBody';
 
 export type Ace = { card: Phaser.GameObjects.Container; shield: Phaser.GameObjects.Arc; health: number };
-export type EnemyKind = 'normal' | 'vampire' | 'vip' | 'mega' | 'chair' | 'healer';
+export type EnemyKind = 'normal' | 'vampire' | 'vip' | 'mega' | 'chair' | 'healer' | Staff;
 
 export class Enemy {
   readonly body: Phaser.GameObjects.Container;
   readonly radius: number;
-  readonly speed: number;
+  private readonly baseSpeed: number;
+  slowed = false;
+  get speed(): number { return this.baseSpeed * (this.slowed ? 0.8 : 1); }
+  boss = 0;
+  age = 0;
+  facing = 0;
+  shield?: Phaser.GameObjects.Graphics;
+  pattern?: { marker: Phaser.GameObjects.Graphics; remaining: number; resolve: () => void };
+  attacks = 0;
+  dash = 0;
+  rest = 0;
   private velocityX = 0;
   private velocityY = 0;
   health: number;
@@ -57,16 +68,21 @@ export class Enemy {
     const mega = kind === 'mega';
     const chair = kind === 'chair';
     const healer = kind === 'healer';
-    const power = vip ? VIP_POWER_FACTOR ** Math.max(0, vipNumber - 1) : 1;
+    this.boss = vip ? vipNumber : 0;
+    const power = vip && vipNumber <= 2 ? VIP_POWER_FACTOR ** Math.max(0, vipNumber - 1) : 1;
     const body = createEnemyBody(scene, world, x, y, kind, vipNumber, power, blue);
     const normalHealth = blue ? ZOMBIE_HEALTH * BLUE_ZOMBIE_HEALTH_MULTIPLIER : ZOMBIE_HEALTH;
-    const health = healer ? HEALER_HEALTH : chair ? CHAIR_HEALTH : mega ? MEGA_HEALTH : vip ? VIP_HEALTH * power : vampire ? VAMPIRE_HEALTH : normalHealth;
+    const health = kind in STAFF ? STAFF[kind as Staff].hp : healer ? HEALER_HEALTH : chair ? CHAIR_HEALTH : mega ? MEGA_HEALTH : vip ? (BOSSES[vipNumber - 1]?.hp ?? VIP_HEALTH * power) : vampire ? VAMPIRE_HEALTH : normalHealth;
 
     this.body = body; this.health = health; this.maxHealth = health; this.power = power;
     this.radius = chair ? CHAIR_RADIUS : mega ? MEGA_RADIUS : vip ? VIP_RADIUS : ZOMBIE_RADIUS;
     this.life = chair ? CHAIR_LIFETIME : undefined;
-    this.speed = healer ? HEALER_SPEED : chair ? 0 : mega ? MEGA_SPEED : vip ? VIP_SPEED
+    this.baseSpeed = healer ? HEALER_SPEED : chair ? 0 : mega ? MEGA_SPEED : vip ? VIP_SPEED
       : vampire ? VAMPIRE_SPEED + difficulty * VAMPIRE_SPEED_GAIN : ZOMBIE_SPEED + difficulty * ZOMBIE_SPEED_GAIN;
+    if (kind === 'lid') {
+      this.shield = scene.add.graphics().lineStyle(5, 0xd4eaff).beginPath().arc(0, 0, 22, -Math.PI/2, Math.PI/2).strokePath();
+      body.add(this.shield);
+    }
     if (vip || mega) { this.healthBar = scene.add.graphics(); body.add(this.healthBar); this.updateHealthBar(); }
   }
 
@@ -105,7 +121,7 @@ export class Enemy {
 
   destroy(): void {
     if (this.healGlow) this.scene.tweens.killTweensOf(this.healGlow);
-    this.ace?.card.destroy(); this.ace?.shield.destroy(); this.attack?.marker.destroy();
+    this.ace?.card.destroy(); this.ace?.shield.destroy(); this.attack?.marker.destroy(); this.pattern?.marker.destroy();
     this.scene.tweens.killTweensOf(this.body); this.body.destroy();
   }
 }

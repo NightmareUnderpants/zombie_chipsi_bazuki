@@ -1,3 +1,5 @@
+import { playCue } from '../combatEffects';
+import { updateVisibility } from '../shared/updateVisibility';
 import Phaser from 'phaser';
 import {
   DRONE_BLAST_RADIUS,
@@ -28,22 +30,19 @@ interface DroneHooks {
 }
 
 export class Drone {
+  private warning?: Phaser.GameObjects.Text;
   private dronePickup?: Phaser.GameObjects.Container;
   private charge?: { body: Phaser.GameObjects.Container; glow: Phaser.GameObjects.Arc; elapsed: number };
   private nextDronePickupAt: number;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly world: Phaser.GameObjects.Layer,
+  constructor(private readonly scene: Phaser.Scene, private readonly ui: Phaser.GameObjects.Layer, private readonly world: Phaser.GameObjects.Layer,
     private readonly player: Player, private readonly enemies: EnemySystem, private readonly hooks: DroneHooks) {
     this.nextDronePickupAt = Phaser.Math.Between(DRONE_FIRST_SPAWN_MIN, DRONE_FIRST_SPAWN_MAX);
   }
 
   private createDroneBody(x: number, y: number): Phaser.GameObjects.Container {
     return this.scene.add.container(x, y, [
-      this.scene.add.rectangle(0, 0, 30, 4, 0x527e8b).setRotation(0.65),
-      this.scene.add.rectangle(0, 0, 30, 4, 0x527e8b).setRotation(-0.65),
-      ...[[-12, -9], [-12, 9], [12, -9], [12, 9]].map(([px, py]) =>
-        this.scene.add.circle(px, py, 7, 0x15271e).setStrokeStyle(2, DRONE_COLOR)),
-      this.scene.add.rectangle(0, 0, 16, 10, DRONE_COLOR), this.scene.add.circle(9, 0, 3, 0xf3edda),
+      this.scene.add.image(0, 0, 'drone').setDisplaySize(44, 44),
     ]).addToDisplayList(this.world);
   }
 
@@ -57,11 +56,17 @@ export class Drone {
       this.dronePickup.destroy(); this.dronePickup = undefined;
     }
     if (!this.dronePickup && this.hooks.elapsed() >= this.nextDronePickupAt) this.spawnDronePickup();
+    if (this.dronePickup) updateVisibility(this.dronePickup, 40);
     if (this.dronePickup && distanceBetween(this.dronePickup, this.player) <= DRONE_PICKUP_RADIUS) {
       const body = this.dronePickup;
       this.dronePickup = undefined;
       const glow = this.scene.add.circle(0, 0, 26, 0xfff1c2, 0.22);
-      body.setPosition(this.player.x, this.player.y - 28).setDepth(5).add(glow);
+      body.setVisible(true).setPosition(this.player.x, this.player.y - 28).setDepth(5).add(glow);
+      playCue(this.scene, 'drone');
+      this.warning = this.scene.add.text(240, 118, 'СЕЙЧАС РВАНЕТ!', {
+        fontFamily: 'system-ui', fontSize: '26px', fontStyle: '900', resolution: 2,
+        color: '#ffe36b', stroke: '#631629', strokeThickness: 7,
+      }).setOrigin(0.5).setDepth(8).addToDisplayList(this.ui);
       this.charge = { body, glow, elapsed: 0 };
     }
   }
@@ -73,6 +78,7 @@ export class Drone {
     const progress = charge.elapsed / DRONE_FUSE_SECONDS;
     charge.body.setPosition(this.player.x, this.player.y - 28);
     if (Phaser.Math.Fuzzy.GreaterThan(progress, 1)) {
+      this.warning?.destroy(); this.warning = undefined;
       charge.body.destroy();
       this.charge = undefined;
       explode(this.scene, this.world, this.enemies, this.player.x, this.player.y, DRONE_BLAST_RADIUS, 'lethal', DRONE_COLOR);
@@ -80,6 +86,7 @@ export class Drone {
       return;
     }
     const pulse = (1 + Math.sin(progress * (4 + 8 * progress) * Math.PI)) / 2;
+    this.warning?.setScale(1 + pulse * 0.08);
     charge.glow.setAlpha(0.2 + pulse * 0.55).setScale(1 + progress * 0.2);
   }
 

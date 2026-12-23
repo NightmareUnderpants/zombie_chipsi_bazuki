@@ -77,7 +77,8 @@ export class Controls {
     this.scene.input.on(Phaser.Input.Events.GAME_OUT, this.stopPointerControls, this);
   }
 
-  private handlePointerDown(pointer: Phaser.Input.Pointer): void {
+  private handlePointerDown(pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[] = []): void {
+    if (hits.some(hit => hit.displayList === this.ui || hit.parentContainer?.displayList === this.ui)) return;
     if (this.state !== 'playing' || !isPointerPressed(pointer) || !pointerInArena(pointer) || this.aceSwipe) return;
     const x = pointer.x / UI_SCALE;
     const y = pointer.y / UI_SCALE;

@@ -15,14 +15,21 @@ import type { Enemy } from './Enemy';
 export function updateHealer(scene: Phaser.Scene,
   player: Player, zombies: readonly Enemy[], zombie: Enemy, seconds: number): void {
   const distance = distanceBetween(zombie.body, player);
-  const allies = zombies.filter(ally => ally !== zombie && ally.kind !== 'healer');
-  const nearest = allies.reduce<Enemy | undefined>((best, ally) => !best
-    || distanceBetween(ally.body, zombie.body) < distanceBetween(best.body, zombie.body) ? ally : best, undefined);
+  let nearest: Enemy | undefined;
+  let bestSquared = Infinity;
+  if (distance >= HEALER_KEEP_DISTANCE) {
+    for (const ally of zombies) {
+      if (ally.kind === 'healer') continue;
+      const dx = ally.body.x - zombie.body.x, dy = ally.body.y - zombie.body.y;
+      const squared = dx * dx + dy * dy;
+      if (squared < bestSquared) { bestSquared = squared; nearest = ally; }
+    }
+  }
   const target = new Phaser.Math.Vector2();
   if (distance < HEALER_KEEP_DISTANCE) {
     target.set(zombie.body.x - player.x, zombie.body.y - player.y);
     if (target.lengthSq() === 0) target.set(1, 0);
-  } else if (nearest && distanceBetween(nearest.body, zombie.body) > HEALER_HEAL_RADIUS * HEALER_ALLY_APPROACH_FACTOR) {
+  } else if (nearest && bestSquared > (HEALER_HEAL_RADIUS * HEALER_ALLY_APPROACH_FACTOR) ** 2) {
     target.set(nearest.body.x - zombie.body.x, nearest.body.y - zombie.body.y);
   }
   if (target.lengthSq() > 0) {

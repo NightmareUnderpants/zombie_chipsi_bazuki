@@ -1,3 +1,4 @@
+import { playCue } from '../combatEffects';
 import Phaser from 'phaser';
 import {
   BASE_SALVO_ROCKETS,
@@ -26,7 +27,9 @@ import type { Player } from '../player/Player';
 import type { EnemySystem } from '../enemies/EnemySystem';
 import { explode } from './explode';
 
-type Rocket = { body: Phaser.GameObjects.Container; vx: number; vy: number; life: number; radius: number; damage: number; color: number };
+const BAZOOKA_SHOT_VOLUME = 0.15;
+
+type Rocket = { body: Phaser.GameObjects.Container; vx: number; vy: number; life: number; potato: boolean; radius: number; damage: number; color: number };
 
 export class Bazooka {
   private rockets: Rocket[] = [];
@@ -50,6 +53,11 @@ export class Bazooka {
     for (let i = 0; i < this.salvoRockets; i += 1) {
       this.fireRocket(angle + (i - (this.salvoRockets - 1) / 2) * SALVO_SPREAD);
     }
+    const gun = this.player.bazooka;
+    playCue(this.scene, 'rocket', this.immortal ? undefined : BAZOOKA_SHOT_VOLUME);
+    this.scene.tweens.killTweensOf(gun);
+    gun.setPosition(-8 * Math.cos(angle), 4 - 8 * Math.sin(angle));
+    this.scene.tweens.add({ targets: gun, x: 0, y: 4, duration: 140, ease: 'Cubic.Out' });
     this.reload = this.shotCooldown;
   }
 
@@ -66,7 +74,7 @@ export class Bazooka {
     ]).setRotation(angle).setDepth(4).addToDisplayList(this.world);
     this.rockets.push({ body, vx: Math.cos(angle) * ROCKET_SPEED, vy: Math.sin(angle) * ROCKET_SPEED, life: ROCKET_LIFETIME,
       radius: this.blastRadius * (potato ? POTATO_RADIUS_FACTOR : 1), damage: potato ? POTATO_DAMAGE : ROCKET_DAMAGE,
-      color: potato ? POTATO_COLOR : ROCKET_COLOR });
+      potato, color: potato ? POTATO_COLOR : ROCKET_COLOR });
   }
 
   moveRockets(seconds: number): void {
@@ -78,7 +86,8 @@ export class Bazooka {
       const hit = this.enemies.zombies.some(zombie => distanceBetween(zombie.body, rocket.body) < zombie.radius + ROCKET_HIT_RADIUS);
       const outside = rocket.body.x < WORLD.left || rocket.body.x > WORLD.right || rocket.body.y < WORLD.top || rocket.body.y > WORLD.bottom;
       if (!hit && !outside && rocket.life > 0) continue;
-      explode(this.scene, this.world, this.enemies, rocket.body.x, rocket.body.y, rocket.radius, rocket.damage, rocket.color);
+      explode(this.scene, this.world, this.enemies, rocket.body.x, rocket.body.y, rocket.radius, rocket.damage, rocket.color,
+        rocket.potato ? 'potatoPop' : 'bazBlast');
       rocket.body.destroy();
       this.rockets.splice(i, 1);
     }
@@ -107,14 +116,8 @@ export class Bazooka {
     }
     const potato = immortal;
     this.player.bazooka.removeAll(true);
-    this.player.bazooka.add(potato ? [
-      this.scene.add.rectangle(19, 0, 44, 18, 0xd6c9a5).setStrokeStyle(2, 0x795637),
-      this.scene.add.rectangle(43, 0, 8, 24, 0x8d7654),
-      this.scene.add.ellipse(8, 9, 19, 14, 0x997043).setStrokeStyle(1, 0x795637),
-      this.scene.add.ellipse(43, 0, 14, 12, 0xcda46b), this.scene.add.circle(44, -2, 1.5, 0x795637),
-    ] : [
-      this.scene.add.rectangle(19, 0, 32, 12, 0x728e66).setStrokeStyle(2, 0x15271e),
-      this.scene.add.rectangle(34, 0, 7, 16, 0xbed0a3),
-    ]);
+    const size = potato ? 56 : 44;
+    this.player.bazooka.add(this.scene.add.image(size / 2 - 2, 2, potato ? 'arc-bazooka' : 'bazooka')
+      .setDisplaySize(size, size));
   }
 }

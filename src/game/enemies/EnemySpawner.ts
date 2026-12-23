@@ -1,3 +1,5 @@
+import { playCue } from '../combatEffects';
+import { BOSSES, HORDE_TIMES, MEGA_TIMES, STAFF, STAFF_INTERVAL, type Staff } from '../settings/factory';
 import Phaser from 'phaser';
 import {
   BLUE_ZOMBIE_CHANCE,
@@ -17,11 +19,8 @@ import {
   MAX_VAMPIRES,
   MAX_ZOMBIES,
   MEGA_SPAWN_CHANCE,
-  MEGA_WAVE_FIRST_SECONDS,
-  MEGA_WAVE_INTERVAL,
   MIN_SPAWN_DISTANCE,
   MIN_SPAWN_INTERVAL,
-  NORMAL_WAVE_INTERVAL,
   SPAWN_INTERVAL,
   SPAWN_MINUTE_GAIN,
   SPAWN_WAVE_DURATION,
@@ -34,11 +33,9 @@ import {
   VAMPIRE_SPAWN_CHANCE,
   VIP_FIRST_SECONDS,
   VIP_ENEMY_SPAWN_RATE,
-  VIP_NAME,
   VIP_RADIUS,
   VIP_REDUCED_SPAWN_SECONDS,
   VIP_SPAWN_DISTANCE,
-  VIP_SPAWN_SECONDS,
   ZOMBIE_RADIUS,
 } from '../settings/enemies';
 import { PLAYER_RADIUS } from '../settings/player';
@@ -55,6 +52,8 @@ interface SpawnHooks {
 }
 
 export class EnemySpawner {
+  private nextStaff = STAFF.courier.at;
+  private introduced = new Set<Staff>();
   private vipCount = 0;
   private nextVipAt = VIP_FIRST_SECONDS;
   private nextChairAt: number;
@@ -73,7 +72,12 @@ export class EnemySpawner {
     return new Enemy(this.scene, this.world, x, y, kind, this.difficulty(), this.vipCount, blue);
   }
   updateEvents(seconds: number): void {
+    if (this.reducedSpawnFor && this.elapsed >= this.reducedSpawnUntil && this.reducedSpawnFor.boss !== 5) {
+      const index = this.zombies.indexOf(this.reducedSpawnFor);
+      if (index >= 0) this.hooks.removeZombie(index);
+    }
     if (this.elapsed >= this.nextVipAt) this.spawnVip();
+    if (this.elapsed >= BOSSES[4].at && !this.reducedSpawnFor) return;
     this.nextChairAt += seconds * (1 - this.spawnRate());
     if (this.elapsed >= this.nextChairAt) this.spawnChair();
   }
@@ -87,36 +91,63 @@ export class EnemySpawner {
   }
 
   private spawnRate(): number {
-    return this.reducedSpawnFor && this.elapsed < this.reducedSpawnUntil ? VIP_ENEMY_SPAWN_RATE : 1;
+    if (this.reducedSpawnFor && this.elapsed < this.reducedSpawnUntil) return VIP_ENEMY_SPAWN_RATE;
+    return this.breakTime() ? 0.5 : 1;
   }
+  private breakTime(): boolean {
+    return (this.elapsed >= 330 && this.elapsed < 360) || (this.elapsed >= 810 && this.elapsed < 840);
+  }
+
+  private staffChoice(): Staff | undefined {
+    if (this.breakTime() || this.elapsed < this.nextStaff && this.introduced.size === 3) return;
+    const available = (Object.keys(STAFF) as Staff[]).filter(kind => {
+      if (this.reducedSpawnFor?.boss === 5 && kind !== 'lid') return false;
+      if (kind === 'courier' && ((this.elapsed >= 540 && this.elapsed < 570) || this.reducedSpawnFor?.boss === 4)) return false;
+      return this.elapsed >= STAFF[kind].at && this.zombies.filter(e => e.kind === kind).length < STAFF[kind].limit;
+    });
+    const first = available.find(kind => !this.introduced.has(kind));
+    if (!first && (this.elapsed < this.nextStaff || !available.length)) return;
+    const kind = first ?? Phaser.Utils.Array.GetRandom(available);
+    this.introduced.add(kind);
+    this.nextStaff = this.elapsed + STAFF_INTERVAL;
+    return kind;
+  }
+
+  summonPair(): void {
+    this.spawnAtEdge('normal');
+    this.spawnAtEdge('normal');
+  }
+
   private spawnZombie(): void {
-    const normalWave = this.isWaveActive(NORMAL_WAVE_INTERVAL, NORMAL_WAVE_INTERVAL);
-    const megaWave = this.isWaveActive(MEGA_WAVE_FIRST_SECONDS, MEGA_WAVE_INTERVAL);
+    if (this.zombies.length >= this.enemyLimit()) return;
+    if (this.elapsed >= BOSSES[4].at && !this.reducedSpawnFor) return this.spawnAtEdge('normal');
+    const staff = this.staffChoice();
+    if (staff) return this.spawnAtEdge(staff);
+    const active = (at: number) => this.elapsed >= at && this.elapsed < at + SPAWN_WAVE_DURATION;
+    const normalWave = HORDE_TIMES.some(active);
+    const megaWave = MEGA_TIMES.some(active);
     const roll = Math.random();
     const vampireChance = this.vampireSpawnChance();
     const megaRate = megaWave ? SPAWN_WAVE_MULTIPLIER : 1;
     const megaChance = this.hooks.phase() === 2 ? MEGA_SPAWN_CHANCE * megaRate : 0;
     const mega = roll >= vampireChance && roll < vampireChance + megaChance
       && this.zombies.filter(zombie => zombie.kind === 'mega').length < MAX_MEGA_ZOMBIES * megaRate;
-    if (mega) {
+    if (normalWave && this.elapsed < MEGA_TIMES[1]) {
+      for (let i = 0; i < SPAWN_WAVE_MULTIPLIER; i++) this.spawnAtEdge('normal');
+    } else if (mega) {
       this.spawnAtEdge('mega');
-    } else if (normalWave) {
+    } else if (normalWave && roll >= vampireChance) {
       for (let i = 0; i < SPAWN_WAVE_MULTIPLIER; i += 1) this.spawnAtEdge('normal');
     } else if (this.elapsed >= VAMPIRE_FIRST_SPAWN_SECONDS && roll < vampireChance
       && this.zombies.filter(zombie => zombie.kind === 'vampire').length < MAX_VAMPIRES) {
       this.spawnAtEdge('vampire');
-    } else if (this.elapsed >= HEALER_FIRST_SECONDS
+    } else if (!megaWave && this.elapsed >= HEALER_FIRST_SECONDS
       && roll >= vampireChance + megaChance && roll < vampireChance + megaChance + HEALER_CHANCE
       && this.zombies.filter(zombie => zombie.kind === 'healer').length < MAX_HEALERS) {
       this.spawnAtEdge('healer');
     } else {
       this.spawnAtEdge('normal');
     }
-  }
-
-  private isWaveActive(first: number, interval: number): boolean {
-    const sinceFirst = this.elapsed - first;
-    return sinceFirst >= 0 && sinceFirst % interval < SPAWN_WAVE_DURATION;
   }
 
   private spawnAtEdge(kind: EnemyKind): void {
@@ -153,7 +184,7 @@ export class EnemySpawner {
 
   private spawnVip(): void {
     this.vipCount += 1;
-    this.nextVipAt += VIP_SPAWN_SECONDS;
+    this.nextVipAt = BOSSES[this.vipCount]?.at ?? Infinity;
     if (this.zombies.length >= this.enemyLimit()) {
       // Сохраняем живых VIP: их награду нельзя потерять из-за следующего появления.
       const ordinary = this.zombies.findIndex(zombie => zombie.kind !== 'vip');
@@ -167,11 +198,12 @@ export class EnemySpawner {
       x = this.player.x + (this.player.x < WORLD.right / 2 ? VIP_SPAWN_DISTANCE : -VIP_SPAWN_DISTANCE);
       y = Phaser.Math.Clamp(this.player.y, WORLD.top + VIP_RADIUS, WORLD.bottom - VIP_RADIUS);
     }
+    playCue(this.scene, 'boss');
     const vip = this.createZombie(x, y, 'vip');
     this.zombies.push(vip);
     this.reducedSpawnFor = vip;
-    this.reducedSpawnUntil = this.elapsed + VIP_REDUCED_SPAWN_SECONDS;
-    floatText(this.scene, this.world, this.player.x, this.player.y - 60, `VIP: ${VIP_NAME}!`, '#ff9b86');
+    this.reducedSpawnUntil = BOSSES[this.vipCount - 1].at + VIP_REDUCED_SPAWN_SECONDS;
+    floatText(this.scene, this.world, this.player.x, this.player.y - 60, `VIP: ${BOSSES[this.vipCount - 1].name.toUpperCase()}!`, '#ff9b86');
   }
 
   private difficulty(): number {

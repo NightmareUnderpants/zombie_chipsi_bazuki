@@ -1,3 +1,4 @@
+import { updateVisibility } from '../shared/updateVisibility';
 import Phaser from 'phaser';
 import { UI_FONT_FAMILY, UI_SCALE } from '../settings/screen';
 import {
@@ -40,6 +41,7 @@ export class UpgradeStation {
       this.body.destroy(); this.body = undefined;
     }
     if (!this.body && this.hooks.elapsed() >= this.nextUpgraderAt) this.spawnUpgrader();
+    if (this.body) updateVisibility(this.body, 95);
     this.hooks.onInteractions();
   }
 

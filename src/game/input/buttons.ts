@@ -1,3 +1,4 @@
+import { playCue } from '../combatEffects';
 import type Phaser from 'phaser';
 import { ARENA, UI_SCALE } from '../settings/screen';
 
@@ -14,7 +15,7 @@ export function bindButton(button: Phaser.GameObjects.Rectangle, action: () => v
   button.on('pointerup', (pointer: Phaser.Input.Pointer) => {
     const clicked = pressedPointerId === pointer.id;
     pressedPointerId = null;
-    if (clicked) action();
+    if (clicked) { playCue(button.scene, 'click'); action(); }
   });
 }
 

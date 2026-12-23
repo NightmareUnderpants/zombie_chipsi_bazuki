@@ -1,3 +1,6 @@
+import { playCue } from '../combatEffects';
+import { updateVisibility } from '../shared/updateVisibility';
+import { XP_BOOST_SECONDS, XP_MULTIPLIER } from '../settings/run';
 import Phaser from 'phaser';
 import {
   CHIP_ATTRACT_SPEED,
@@ -52,8 +55,11 @@ export class Pickups {
   }
 
   update(seconds: number): void {
+    for (const crystal of this.powerCrystalPickups) updateVisibility(crystal, 90);
+    for (const magnet of this.magnets) updateVisibility(magnet, 28);
     for (let i = this.healPickups.length - 1; i >= 0; i -= 1) {
-      const pickup = this.healPickups[i]; pickup.life -= seconds;
+      const pickup = this.healPickups[i];
+      updateVisibility(pickup.body, 48); pickup.life -= seconds;
       if (pickup.life <= 0 || distanceBetween(pickup.body, this.player) > HEAL_PICKUP_DESPAWN_DISTANCE) {
         pickup.body.destroy(); this.healPickups.splice(i, 1);
       }
@@ -69,29 +75,37 @@ export class Pickups {
     // Добыча всегда остаётся внутри доступного поля, даже при взрыве у края.
     x = Phaser.Math.Clamp(x, WORLD.left + CHIP_WORLD_MARGIN, WORLD.right - CHIP_WORLD_MARGIN);
     y = Phaser.Math.Clamp(y, WORLD.top + CHIP_WORLD_MARGIN, WORLD.bottom - CHIP_WORLD_MARGIN);
-    this.chips.push(this.scene.add.container(x, y, [
-      this.scene.add.rectangle(0, 0, 20, 25, 0xffd36a).setStrokeStyle(2, 0x71562a),
-      this.scene.add.rectangle(0, -8, 18, 4, 0xe88e46),
-      this.scene.add.ellipse(0, 2, 11, 8, 0xffefb4).setRotation(-0.4),
-      this.scene.add.text(0, -27, xp > 1 ? `+${xp} XP` : '', { resolution: UI_SCALE, fontSize: '12px', color: COLORS.yellow,
-        stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
-    ]).setData('xp', xp).setDepth(1).addToDisplayList(this.world));
+    const chip = this.scene.add.container(x, y, [
+      this.scene.add.image(0, 0, 'chips').setDisplaySize(36, 36),
+    ]).setData('xp', xp).setDepth(1).addToDisplayList(this.world);
+    if (xp > CHIP_XP) {
+      chip.add(this.scene.add.text(0, -27, `+${xp * (this.hooks.elapsed() >= XP_BOOST_SECONDS ? XP_MULTIPLIER : 1)} XP`, {
+        resolution: UI_SCALE, fontSize: '12px', color: COLORS.yellow, stroke: '#15271e', strokeThickness: 3,
+      }).setOrigin(0.5));
+    }
+    updateVisibility(chip, 42);
+    this.chips.push(chip);
   }
 
   collectChips(seconds: number): void {
     for (let i = this.chips.length - 1; i >= 0; i -= 1) {
       const chip = this.chips[i];
+      updateVisibility(chip, 42);
       const distance = distanceBetween(chip, this.player);
       const attracted = chip.getData('attracted') === true;
-      if ((attracted || distance <= CHIP_MAGNET_RADIUS) && distance > CHIP_PICKUP_RADIUS) {
+      if (!attracted && distance > CHIP_MAGNET_RADIUS) continue;
+      if (distance > CHIP_PICKUP_RADIUS) {
         const speed = attracted ? MAGNET_ATTRACT_SPEED : CHIP_ATTRACT_SPEED;
         const step = Math.min(speed * seconds, distance);
-        chip.x += (this.player.x - chip.x) / distance * step;
-        chip.y += (this.player.y - chip.y) / distance * step;
+        if (distance - step > CHIP_PICKUP_RADIUS) {
+          chip.x += (this.player.x - chip.x) / distance * step;
+          chip.y += (this.player.y - chip.y) / distance * step;
+          continue;
+        }
       }
-      if (distanceBetween(chip, this.player) > CHIP_PICKUP_RADIUS) continue;
       this.hooks.onScore();
-      const xp = Number(chip.getData('xp')) || CHIP_XP;
+      const xp = (Number(chip.getData('xp')) || CHIP_XP)
+        * (this.hooks.elapsed() >= XP_BOOST_SECONDS ? XP_MULTIPLIER : 1);
       this.chips[i].destroy(); this.chips.splice(i, 1);
       floatText(this.scene, this.world, this.player.x, this.player.y - 30, `+${xp} опыт`, COLORS.yellow);
       this.hooks.onExperience(xp);
@@ -127,6 +141,7 @@ export class Pickups {
     for (let i = this.magnets.length - 1; i >= 0; i -= 1) {
       const magnet = this.magnets[i];
       if (distanceBetween(magnet, this.player) > MAGNET_PICKUP_RADIUS) continue;
+      playCue(this.scene, 'magnet');
       magnet.destroy(); this.magnets.splice(i, 1);
       for (const chip of this.chips) chip.setData('attracted', true);
     }
@@ -172,8 +187,7 @@ export class Pickups {
   private spawnHealPickup(): void {
     const point = nearbyPosition(this.player);
     const body = this.scene.add.container(point.x, point.y, [
-      this.scene.add.rectangle(0, 0, 24, 30, 0xd95650).setStrokeStyle(2, 0xffbcb0),
-      this.scene.add.rectangle(0, 0, 14, 5, 0xfff1b1), this.scene.add.rectangle(0, 0, 5, 14, 0xfff1b1),
+      this.scene.add.image(0, 0, 'heal').setDisplaySize(36, 36),
       this.scene.add.text(0, -30, `+${HEAL_PICKUP_AMOUNT} ХП`, { resolution: UI_SCALE, fontSize: '12px', color: '#ffbcb0',
         stroke: '#15271e', strokeThickness: 3 }).setOrigin(0.5),
     ]).setDepth(1).addToDisplayList(this.world);

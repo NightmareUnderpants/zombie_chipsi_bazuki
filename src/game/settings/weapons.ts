@@ -2,12 +2,14 @@ import type { WeaponChoice } from '../weapons/Weapons';
 
 export const MAX_WEAPON_LEVEL = 10;
 export const WEAPON_SLOT_COUNT = 3;
-export const STARTING_WEAPON_LEVELS: Record<WeaponChoice, number> = { bazooka: 1, djigan: 0, lux: 0, slap: 0 };
-export const WEAPON_NAMES: Record<WeaponChoice, string> = { bazooka: 'БАЗУКА', djigan: 'ДЖИГАН', lux: 'ЛУКСМАКСИНГ', slap: 'Шлепок' };
+export const PASSIVES: readonly WeaponChoice[] = ['djigan', 'borat', 'guy'];
+export const STARTING_WEAPON_LEVELS: Record<WeaponChoice, number> = { bazooka: 1, djigan: 0, lux: 0, slap: 0, cutter: 0, soda: 0, cheese: 0, borat: 0, guy: 0 };
+export const WEAPON_NAMES: Record<WeaponChoice, string> = { bazooka: 'БАЗУКА', djigan: 'ДЖИГАН', lux: 'ЛУКСМАКСИНГ', slap: 'ШЛЕПОК', cutter: 'ЧИПСОРЕЗ', soda: 'ГАЗЯВА', cheese: 'СЫРНАЯ ПУШКА', borat: 'БОРАТ', guy: 'ПРОСТОЙ ПАРЕНЬ' };
 export const IMMORTAL_NAMES: Record<WeaponChoice, string> = {
-  bazooka: 'КАРТОШКАМЁТ', djigan: 'ТИМАТИ', lux: 'TRUE ADAM', slap: 'Жоски шлепок',
+  bazooka: 'КАРТОШКАМЁТ', djigan: 'ТИМАТИ', lux: 'TRUE ADAM', slap: 'ЖОСКИ ШЛЕПОК',
+  cutter: 'ДВОЙНАЯ НАРЕЗКА', soda: 'МЕНТОС', cheese: 'ФОНДЮ', borat: 'ВТОРОЕ ДЫХАНИЕ', guy: 'ИСПЕПЕЛЯЮЩИЙ ВЗГЛЯД',
 };
-export const WEAPONS: WeaponChoice[] = ['bazooka', 'djigan', 'lux', 'slap'];
+export const WEAPONS: WeaponChoice[] = ['bazooka', 'djigan', 'lux', 'slap', 'cutter', 'soda', 'cheese', 'borat', 'guy'];
 
 // Базука и Картошкамёт
 export const POTATO_DAMAGE = 4;
@@ -29,20 +31,6 @@ export const BLAST_RADIUS_UPGRADE = 15;
 export const MAX_SALVO_ROCKETS = 5;
 export const LEVELS_PER_EXTRA_ROCKET = 3;
 export const SALVO_SPREAD = 0.2;
-
-// Джиган и Тимати
-export const TIMATI_DAMAGE = 3;
-export const TIMATI_COOLDOWN_FACTOR = 0.55;
-export const BULLET_DAMAGE = 1;
-export const COMPANION_SPEED = 280;
-export const COMPANION_FOLLOW_DISTANCE = 58;
-export const COMPANION_FOLLOW_RESPONSE = 3.2;
-export const DJIGAN_SHOT_COOLDOWN = 1.8;
-export const DJIGAN_RELOAD_FACTOR = 0.88;
-export const DJIGAN_MIN_COOLDOWN = 0.65;
-export const BULLET_SPEED = 430;
-export const BULLET_LIFETIME = 1.3;
-export const BULLET_RADIUS = 4;
 
 // Луксмаксинг и TRUE ADAM
 export const ADAM_BEAM_INTERVAL = 3;

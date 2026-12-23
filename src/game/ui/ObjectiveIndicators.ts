@@ -29,7 +29,7 @@ export class ObjectiveIndicators {
     const centerX = (ARENA.left + ARENA.right) / 2;
     const centerY = (ARENA.top + ARENA.bottom) / 2;
     const halfWidth = (ARENA.right - ARENA.left) / 2 - OBJECTIVE_ARROW_PADDING;
-    const halfHeight = (ARENA.bottom - ARENA.top) / 2 - OBJECTIVE_ARROW_PADDING;
+    const halfHeight = (ARENA.bottom - ARENA.top) / 2 - 88;
     let used = 0;
     for (const target of targets) {
       const point = this.scene.cameras.main.matrixCombined.transformPoint(target.body.x, target.body.y);

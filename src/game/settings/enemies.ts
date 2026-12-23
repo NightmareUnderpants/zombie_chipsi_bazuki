@@ -18,9 +18,6 @@ export const ENEMY_LIMIT_PER_MINUTE = 12;
 export const MAX_ZOMBIES = 120;
 export const INITIAL_SPAWN_DELAY = 0.6;
 export const SPAWN_WAVE_DURATION = 30;
-export const NORMAL_WAVE_INTERVAL = 120;
-export const MEGA_WAVE_FIRST_SECONDS = 360;
-export const MEGA_WAVE_INTERVAL = 180;
 export const SPAWN_WAVE_MULTIPLIER = 3;
 
 // Вампир
@@ -46,9 +43,8 @@ export const VIP_XP = 10;
 export const VIP_POWER_FACTOR = 3;
 export const VIP_NAME = 'Чикатилло';
 export const VIP_FIRST_SECONDS = 240;
-export const VIP_SPAWN_SECONDS = 120;
 export const VIP_REDUCED_SPAWN_SECONDS = 60;
-export const VIP_ENEMY_SPAWN_RATE = 0.1;
+export const VIP_ENEMY_SPAWN_RATE = 0.25;
 export const VIP_SPAWN_DISTANCE = 200;
 export const VIP_RADIUS = 26;
 export const VIP_HEALTH = 90;

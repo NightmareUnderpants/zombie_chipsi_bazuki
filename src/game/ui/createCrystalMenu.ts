@@ -1,3 +1,4 @@
+import { ARCANA, backdrop, INK, pixelButton, plate } from './pixelUi';
 import type Phaser from 'phaser';
 import { COLORS, UI_FONT_FAMILY, UI_HEIGHT, UI_MONO_FONT_FAMILY, UI_SCALE, UI_WIDTH } from '../settings/screen';
 import { IMMORTAL_NAMES, MAX_WEAPON_LEVEL, POTATO_SHOT_COOLDOWN } from '../settings/weapons';
@@ -5,32 +6,62 @@ import { bindButton } from '../input/buttons';
 import type { Weapons, WeaponChoice } from '../weapons/Weapons';
 
 export function createCrystalMenu(scene: Phaser.Scene, ui: Phaser.GameObjects.Layer, weapons: Weapons,
-  choices: readonly WeaponChoice[], onChoose: (index: number) => void, onClose: () => void): Phaser.GameObjects.Container {
-  const shade = scene.add.rectangle(240, 400, UI_WIDTH, UI_HEIGHT, 0x101315, 0.97).setInteractive();
-  const heading = scene.add.text(240, 40, 'КРИСТАЛ СИЛЫ\nТАНОСА', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
-    fontSize: '27px', fontStyle: 'bold', color: '#ddb9ff', align: 'center' }).setOrigin(0.5, 0);
-  const hint = scene.add.text(240, 119, `Выбери оружие уровня ${MAX_WEAPON_LEVEL}.\nОдин кристалл — одна имморталка.\nБез выбора кристалл останется на карте.`, { resolution: UI_SCALE,
-    fontFamily: UI_FONT_FAMILY, fontSize: '16px', color: COLORS.cream, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0);
-  const overlay = scene.add.container(0, 0, [shade, heading, hint]).setDepth(10).addToDisplayList(ui);
-  const forms: Record<WeaponChoice, string> = { bazooka: `${IMMORTAL_NAMES.bazooka}\nМощный залп картошки · КД ${POTATO_SHOT_COOLDOWN.toFixed(1).replace('.', ',')} с`,
-    djigan: `${IMMORTAL_NAMES.djigan}\nКалаш, урон и быстрый огонь`, lux: `${IMMORTAL_NAMES.lux}\nЗолотая аура и направленная полоса`,
-    slap: `${IMMORTAL_NAMES.slap}\nКрасные взмахи · двойной радиус` };
+  choices: readonly WeaponChoice[], onChoose: (index: number) => void, onClose: () => void, unlocked: boolean, onAd: () => void): Phaser.GameObjects.Container {
+  const shade = scene.add.rectangle(240, 400, UI_WIDTH, UI_HEIGHT, INK).setInteractive();
+  const heading = scene.add.text(240, 14, 'КРИСТАЛЛ СИЛЫ\nТАНОСА', { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY,
+    fontSize: '24px', fontStyle: 'bold', color: '#ddb9ff', align: 'center' }).setOrigin(0.5, 0);
+  const canUnlock = choices.some(key => !weapons.immortalWeapons.has(key) && !weapons.canBecomeImmortal(key));
+  const message = unlocked ? 'Выбери аркану без ограничения уровня'
+    : canUnlock ? 'Реклама снимает требование уровня для одной арканы' : 'Один кристалл — одна имморталка';
+  const hint = scene.add.text(240, 94, message, {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '15px', color: COLORS.cream,
+  }).setOrigin(0.5).setName('adStatus');
+  const overlay = scene.add.container(0, 0, [shade, backdrop(scene, 0.23), heading, hint]).setDepth(10).addToDisplayList(ui);
+  const effects: Record<WeaponChoice, string> = {
+    bazooka: `Мощный залп · КД ${POTATO_SHOT_COOLDOWN.toFixed(1).replace('.', ',')} с`,
+    djigan: 'Скорострельность +80%', lux: 'Золотая аура и направленный луч',
+    borat: '+1 ХП каждые 8 секунд', guy: 'Два лазера из глаз каждые 1,2 с',
+    cutter: 'Ещё два диска назад', soda: 'Взрыв лужи наносит 12 урона',
+    cheese: 'Половина урона двум соседям', slap: 'Красные взмахи · двойной радиус',
+  };
   for (let index = 0; index < choices.length; index += 1) {
-    const weapon = choices[index]; const y = 245 + index * 118;
-    const available = weapons.canBecomeImmortal(weapon);
-    const card = scene.add.rectangle(240, y, 432, 104, available ? 0x453459 : 0x25352d)
-      .setStrokeStyle(2, available ? 0xddb9ff : 0x536657);
-    if (available) { card.setInteractive({ useHandCursor: true }); bindButton(card, () => onChoose(index)); }
-    const label = scene.add.text(40, y - 39, forms[weapon], { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '18px',
-      color: available ? '#f2dfff' : '#a4b7ad', lineSpacing: 5, wordWrap: { width: 392 } });
-    const status = scene.add.text(40, y + 21, weapons.immortalWeapons.has(weapon) ? 'ИММОРТАЛКА УЖЕ ЕСТЬ'
-      : available ? `[ ${index + 1} ] ПОЛУЧИТЬ ИММОРТАЛКУ` : `НЕДОСТУПНО · УРОВЕНЬ ${weapons.weaponLevel(weapon)}/${MAX_WEAPON_LEVEL}`,
-      { resolution: UI_SCALE, fontFamily: UI_MONO_FONT_FAMILY, fontSize: '13px', color: available ? '#ddb9ff' : COLORS.muted });
-    overlay.add([card, label, status]);
+    const weapon = choices[index]; const y = 157 + index * 83;
+    const owned = weapons.immortalWeapons.has(weapon);
+    const available = !owned && (unlocked || weapons.canBecomeImmortal(weapon));
+    if (!available) {
+      const frame = plate(scene, 240, y, 432, 74, 0x393c43, 0x797e87);
+      const icon = scene.add.image(65, y, 'arc-' + weapon).setDisplaySize(52, 52).setTint(0x999999).setAlpha(0.7);
+      const reason = owned ? 'УЖЕ ИМЕЕТСЯ'
+        : `НЕ ХВАТАЕТ УРОВНЯ ${weapons.weaponLevel(weapon)}/${MAX_WEAPON_LEVEL}`;
+      const label = scene.add.text(263, y, reason, {
+        resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '19px', fontStyle: 'bold', color: '#edf0f4',
+      }).setOrigin(0.5);
+      overlay.add([frame, icon, label]);
+      continue;
+    }
+    const frame = plate(scene, 240, y, 432, 74, 0x612b9b, ARCANA);
+    const card = scene.add.rectangle(240, y, 432, 74, ARCANA, 0).setInteractive({ useHandCursor: true });
+    card.on('pointerover', () => card.setFillStyle(ARCANA, 0.24));
+    card.on('pointerout', () => card.setFillStyle(ARCANA, 0));
+    bindButton(card, () => onChoose(index));
+    const icon = scene.add.image(68, y, `arc-${weapon}`).setDisplaySize(64, 64);
+    const label = scene.add.text(108, y - 33, IMMORTAL_NAMES[weapon] + '\n' + effects[weapon], { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '16px',
+      color: '#f2dfff', lineSpacing: 5, wordWrap: { width: 332 } });
+    const status = scene.add.text(108, y + 13, `[ ${index + 1} ] ПОЛУЧИТЬ ИММОРТАЛКУ`,
+      { resolution: UI_SCALE, fontFamily: UI_MONO_FONT_FAMILY, fontSize: '13px', color: '#ddb9ff' });
+    overlay.add([frame, card, icon, label, status]);
   }
-  const exit = scene.add.rectangle(240, 730, 400, 46, 0x864bba).setInteractive({ useHandCursor: true });
-  const exitLabel = scene.add.text(240, 730, 'ОСТАВИТЬ КРИСТАЛЛ И ВЫЙТИ', { resolution: UI_SCALE,
+  if (!unlocked && canUnlock) {
+    const ad = pixelButton(scene, 240, 663, 432, 54, 0x57308c, ARCANA);
+    const title = scene.add.text(240, 663, 'ПОСМОТРЕТЬ РЕКЛАМУ', {
+      resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '20px', fontStyle: 'bold',
+    }).setOrigin(0.5);
+    bindButton(ad.hit, onAd);
+    overlay.add([ad.frame, ad.hit, title]);
+  }
+  const { frame, hit: exit } = pixelButton(scene, 240, 735, 432, 52, 0xa92e40, 0xff7781);
+  const exitLabel = scene.add.text(240, 735, 'ВЫЙТИ', { resolution: UI_SCALE,
     fontFamily: UI_FONT_FAMILY, fontSize: '16px', fontStyle: 'bold', color: '#fff1ff' }).setOrigin(0.5);
-  bindButton(exit, onClose); overlay.add([exit, exitLabel]);
+  bindButton(exit, onClose); overlay.add([frame, exit, exitLabel]);
   return overlay;
 }

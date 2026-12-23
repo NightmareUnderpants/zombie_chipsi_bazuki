@@ -4,3 +4,6 @@ export const FIRST_LEVEL_XP = 10;
 export const STARTING_PLAYER_LEVEL = 1;
 export const CHIP_SCORE = 1;
 export const LEVEL_XP_GAIN = 6;
+export const MAX_LEVEL_XP = 48;
+export const XP_BOOST_SECONDS = 240;
+export const XP_MULTIPLIER = 2;

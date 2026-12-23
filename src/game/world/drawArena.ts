@@ -1,21 +1,27 @@
 import type Phaser from 'phaser';
-import { COLORS, GAME_TITLE, UI_FONT_FAMILY, UI_SCALE, UI_WIDTH } from '../settings/screen';
+import { UI_FONT_FAMILY, UI_SCALE } from '../settings/screen';
 import { MAP_GRID, MAP_LANDMARKS, MAP_RIVER, WORLD } from '../settings/world';
 
-export function drawArena(scene: Phaser.Scene, world: Phaser.GameObjects.Layer, ui: Phaser.GameObjects.Layer): void {
-  scene.add.text(UI_WIDTH / 2, 16, GAME_TITLE, {
-    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '24px', fontStyle: 'bold', color: COLORS.cream,
-  }).setOrigin(0.5, 0).addToDisplayList(ui);
-  const g = scene.add.graphics().addToDisplayList(world);
+export function drawArena(scene: Phaser.Scene, world: Phaser.GameObjects.Layer): void {
   const width = WORLD.right - WORLD.left;
   const height = WORLD.bottom - WORLD.top;
-  g.fillStyle(MAP_GRID.background).fillRect(WORLD.left, WORLD.top, width, height);
-  g.lineStyle(1, MAP_GRID.color);
-  for (let x = WORLD.left + MAP_GRID.offset; x < WORLD.right; x += MAP_GRID.step) g.lineBetween(x, WORLD.top, x, WORLD.bottom);
-  for (let y = WORLD.top + MAP_GRID.offset; y < WORLD.bottom; y += MAP_GRID.step) g.lineBetween(WORLD.left, y, WORLD.right, y);
+  // Небольшие повторяющиеся фрагменты вместо текстуры размером со весь мир.
+  const tile = (key: string, x: number, y: number, w: number, h: number) => {
+    const step = 512;
+    for (let i = 0; i < w; i += step) {
+      for (let j = 0; j < h; j += step) {
+        scene.add.image(x + i, y + j, key).setOrigin(0).setScale(4)
+          .setCrop(0, 0, Math.min(step, w - i) / 4, Math.min(step, h - j) / 4)
+          .setDepth(-3).addToDisplayList(world);
+      }
+    }
+  };
+  tile('park', WORLD.left, WORLD.top, width, height);
+  tile('river', MAP_RIVER.x, WORLD.top, MAP_RIVER.width, height);
+  for (const x of [768, 1712, 2560]) tile('paving', x, WORLD.top, 128, height);
+  for (const y of [688, 1920, 2800, 3584]) tile('paving', WORLD.left, y, width, 128);
+  const g = scene.add.graphics().setDepth(-2).addToDisplayList(world);
   g.lineStyle(4, MAP_GRID.border).strokeRect(WORLD.left, WORLD.top, width, height);
-  // Декорации обозначают место действия, но не мешают перемещению.
-  g.fillStyle(MAP_RIVER.color).fillRect(MAP_RIVER.x, WORLD.top, MAP_RIVER.width, height);
   for (const { x, y, label } of MAP_LANDMARKS) {
     g.fillStyle(0x4a4133).fillRoundedRect(x, y, 210, 70, 8);
     scene.add.text(x + 105, y + 35, label, { resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '14px',

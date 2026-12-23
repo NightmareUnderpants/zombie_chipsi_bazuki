@@ -1,3 +1,4 @@
+import { updateVisibility } from '../shared/updateVisibility';
 import Phaser from 'phaser';
 import { PLAYER_RADIUS } from '../settings/player';
 import { UI_SCALE } from '../settings/screen';
@@ -50,13 +51,17 @@ export class LevelZone {
   update(seconds: number): void {
     const zone = this.active;
     if (!zone || this.getState() !== 'playing') return;
+    updateVisibility(zone.body, LEVEL_ZONE_RADIUS + 40);
     zone.life -= seconds;
-    zone.held = distanceBetween(zone.body, this.player) <= LEVEL_ZONE_RADIUS - PLAYER_RADIUS ? zone.held + seconds : 0;
-    zone.label.setText(Math.max(0, LEVEL_ZONE_SECONDS - zone.held).toFixed(1));
-    zone.progress.clear().lineStyle(5, 0x8ce8ff, 1).beginPath()
-      .arc(0, 0, LEVEL_ZONE_RADIUS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, zone.held / LEVEL_ZONE_SECONDS)).strokePath();
+    const distance = distanceBetween(zone.body, this.player);
+    zone.held = distance <= LEVEL_ZONE_RADIUS - PLAYER_RADIUS ? zone.held + seconds : 0;
+    if (zone.body.visible) {
+      zone.label.setText(Math.max(0, LEVEL_ZONE_SECONDS - zone.held).toFixed(1));
+      zone.progress.clear().lineStyle(5, 0x8ce8ff, 1).beginPath()
+        .arc(0, 0, LEVEL_ZONE_RADIUS, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, zone.held / LEVEL_ZONE_SECONDS)).strokePath();
+    }
     const completed = Phaser.Math.Fuzzy.GreaterThan(zone.held, LEVEL_ZONE_SECONDS);
-    if (completed || zone.life <= 0 || distanceBetween(zone.body, this.player) > LEVEL_ZONE_DESPAWN_DISTANCE) {
+    if (completed || zone.life <= 0 || distance > LEVEL_ZONE_DESPAWN_DISTANCE) {
       const { x, y } = zone.body;
       zone.body.destroy(); this.active = undefined;
       this.nextLevelZoneAt = this.getElapsed() + Phaser.Math.Between(LEVEL_ZONE_INTERVAL_MIN, LEVEL_ZONE_INTERVAL_MAX);

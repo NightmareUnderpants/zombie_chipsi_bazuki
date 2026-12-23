@@ -1,3 +1,6 @@
+import { updateVisibility } from '../shared/updateVisibility';
+import { STAFF, type Staff } from '../settings/factory';
+import { updateFactoryEnemy } from './updateFactoryEnemy';
 import Phaser from 'phaser';
 import { ACE_BLAST_COLOR, ACE_BLAST_DAMAGE, ACE_BLAST_RADIUS } from '../settings/ace';
 import { ENEMY_ATTACK_FLASH_DURATION, ENEMY_HIT_EFFECT, SHIELD_HIT_EFFECT } from '../settings/effects';
@@ -46,7 +49,7 @@ interface EnemyHooks {
   state(): State;
   elapsed(): number;
   hurtPlayer(damage: number): boolean;
-  onKill(): void;
+  onKill(final: boolean): void;
   onAceRemoved(enemy: Enemy): void;
 }
 
@@ -84,6 +87,9 @@ export class EnemySystem {
   moveZombies(seconds: number): void {
     for (let i = this.zombies.length - 1; i >= 0; i -= 1) {
       const zombie = this.zombies[i];
+      // Учитываем подписи, область лечения и щит. Симуляция продолжается вне кадра.
+      const padding = zombie.kind === 'healer' ? 150 : zombie.kind === 'normal' ? 40 : 120;
+      updateVisibility(zombie.body, padding);
       if (zombie.life !== undefined) {
         zombie.life -= seconds;
         if (zombie.life <= 0) { this.removeZombie(i); continue; }
@@ -95,6 +101,12 @@ export class EnemySystem {
       }
       zombie.attackIn = Math.max(0, zombie.attackIn - seconds);
       if (zombie.kind === 'vip') zombie.diagonalIn = Math.max(0, zombie.diagonalIn - seconds);
+      if (updateFactoryEnemy(zombie, this.player, seconds, this.hooks.elapsed(), this.scene, this.world,
+        this.hooks.hurtPlayer, this.spawner)) {
+        this.aces.updateAcePosition(zombie);
+        if (this.state !== 'playing') return;
+        continue;
+      }
       if (zombie.kind === 'healer') { updateHealer(this.scene, this.player, this.zombies, zombie, seconds); continue; }
       if (zombie.attack) {
         this.updateEnemyAttack(zombie, seconds);
@@ -194,8 +206,8 @@ export class EnemySystem {
     }
   }
 
-  damageZombie(index: number, damage: number): void {
-    damage *= this.map.coffins.helper?.kind === 'lenin' ? HELPER_ATTACK_FACTOR : 1;
+  damageZombie(index: number, damage: number, source: { x: number; y: number } = this.player, applyBonus = true): void {
+    damage *= applyBonus && this.map.coffins.helper?.kind === 'lenin' ? HELPER_ATTACK_FACTOR : 1;
     const zombie = this.zombies[index];
     if (!zombie) return;
     if (zombie.ace) {
@@ -207,9 +219,12 @@ export class EnemySystem {
       this.scene.tweens.add({ targets: shield, scale: 1, alpha: SHIELD_HIT_EFFECT.alpha, duration: SHIELD_HIT_EFFECT.duration });
       if (zombie.ace.health <= 0) this.aces.removeAce(zombie);
     }
+    if (zombie.shield?.visible && (source.x - zombie.body.x) * Math.cos(zombie.facing)
+      + (source.y - zombie.body.y) * Math.sin(zombie.facing) > 0) damage *= 0.5;
     zombie.health -= damage;
     zombie.updateHealthBar();
     if (zombie.health > 0) {
+      if (!zombie.body.visible) return;
       this.scene.tweens.killTweensOf(zombie.body);
       zombie.body.setAlpha(ENEMY_HIT_EFFECT.alpha);
       this.scene.tweens.add({ targets: zombie.body, alpha: 1, duration: ENEMY_HIT_EFFECT.duration });
@@ -221,13 +236,13 @@ export class EnemySystem {
   killZombie(index: number): void {
     const zombie = this.zombies[index];
     if (!zombie) return;
-    const xp = zombie.kind === 'mega' ? MEGA_XP : zombie.kind === 'vampire' ? VAMPIRE_XP
+    const xp = zombie.kind in STAFF ? STAFF[zombie.kind as Staff].xp : zombie.kind === 'mega' ? MEGA_XP : zombie.kind === 'vampire' ? VAMPIRE_XP
       : zombie.kind === 'healer' ? HEALER_XP : zombie.kind === 'vip' ? VIP_XP
       : zombie.kind === 'chair' ? CHAIR_XP : ZOMBIE_XP;
     this.map.pickups.dropChips(zombie.body.x, zombie.body.y, xp);
-    if (zombie.kind === 'vip') this.map.pickups.dropPowerCrystal(zombie.body.x, zombie.body.y);
+    if (zombie.kind === 'vip' && zombie.boss !== 5) this.map.pickups.dropPowerCrystal(zombie.body.x, zombie.body.y);
     this.map.pickups.tryDropMagnet(zombie.body.x, zombie.body.y);
-    this.hooks.onKill();
+    this.hooks.onKill(zombie.boss === 5);
     this.removeZombie(index);
   }
 
@@ -240,8 +255,15 @@ export class EnemySystem {
     this.refreshVampireDrain();
   }
 
-  nearestZombie(origin: Phaser.GameObjects.Container): Enemy | undefined {
-    return this.zombies.reduce<Enemy | undefined>((best, zombie) =>
-      !best || distanceBetween(zombie.body, origin) < distanceBetween(best.body, origin) ? zombie : best, undefined);
+  nearestZombie(origin: { x: number; y: number }): Enemy | undefined {
+    let best: Enemy | undefined;
+    let minSquared = Infinity;
+    for (const zombie of this.zombies) {
+      const dx = zombie.body.x - origin.x;
+      const dy = zombie.body.y - origin.y;
+      const squared = dx * dx + dy * dy;
+      if (squared < minSquared) { minSquared = squared; best = zombie; }
+    }
+    return best;
   }
 }
