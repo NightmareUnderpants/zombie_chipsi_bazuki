@@ -14,7 +14,8 @@ try{
  const game=createGame('game');const waitReady=()=>new Promise((resolve,reject)=>{const deadline=Date.now()+10000;const timer=setInterval(()=>{const scene=game.scene.getScene('GameScene');if(scene?.controls?.keys&&scene.round.state==='ready'){clearInterval(timer);resolve(scene)}else if(Date.now()>deadline){clearInterval(timer);reject(Error('Сцена не готова: '+scene?.round?.state))}},20)});
  let scene=await waitReady();game.loop.stop();
  const startText=scene.overlay.list.filter(item=>item.type==='Text'&&item.text).map(item=>item.text);
- report('На старте видны цель и кнопка',startText.includes('НАЧАТЬ ИГРУ С АРКАНОЙ')&&startText[0]==='ЗОМБИ, ЧИПСЫ, БАЗУКИ'&&startText[1]==='Продержись 15 минут'&&startText[2]==='Старт');
+ report('На старте видны цель и кнопки',['ЗОМБИ, ЧИПСЫ, БАЗУКИ','Продержись 15 минут','Старт','НАЧАТЬ ИГРУ С АРКАНОЙ'].every(text=>startText.includes(text)));
+ report('Подсказка объясняет движение и автострельбу',startText.some(text=>text.includes('WASD')&&text.includes('пальцем')&&text.includes('стреляет сама')));
  report('Музыка главного меню',scene.music.audio.src.endsWith('/audio/menu.mp3'));
  scene.startRound();
  const firstTrack=scene.registry.get('lastTrack');
