@@ -18,6 +18,15 @@ export function createStartOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.L
     stroke: '#120f27', strokeThickness: 8, shadow: { offsetY: 6, color: '#a24232', fill: true, stroke: true },
   }).setOrigin(0.5);
   title.setScale(Math.min(1, 446 / title.width));
+  const controls = scene.add.text(x, 191, [
+    'Двигайся с помощью WASD или стрелок',
+    'На телефоне веди пальцем по экрану',
+    'Базука стреляет сама. Собирай чипсы!',
+  ], {
+    resolution: UI_SCALE, fontFamily: UI_FONT_FAMILY, fontSize: '19px',
+    align: 'center', lineSpacing: 4, color: COLORS.cream,
+    backgroundColor: '#171835', padding: { x: 12, y: 6 },
+  }).setOrigin(0.5);
   const hero = scene.add.image(x, 363, 'hero').setDisplaySize(234, 234);
   const launcher = scene.add.image(x + 76, 382, 'bazooka').setDisplaySize(162, 162).setRotation(-0.2);
   const chips = scene.add.image(132, 427, 'chips').setDisplaySize(90, 90).setRotation(-0.2);
@@ -41,7 +50,7 @@ export function createStartOverlay(scene: Phaser.Scene, ui: Phaser.GameObjects.L
     color: '#cfb9ed', align: 'center',
   }).setOrigin(0.5);
   bindButton(button, onStart);
-  const overlay = scene.add.container(0, 0, [shade, backdrop(scene, 1), title, hero, launcher, chips, goal, frame, button, label, notice, credits])
+  const overlay = scene.add.container(0, 0, [shade, backdrop(scene, 1), title, controls, hero, launcher, chips, goal, frame, button, label, notice, credits])
     .setDepth(10).addToDisplayList(ui);
   const ad = pixelButton(scene, x, 660, 328, 64, 0x602796, 0xc28aff);
   const adTitle = scene.add.text(x, adsAvailable() ? 648 : 660, 'НАЧАТЬ ИГРУ С АРКАНОЙ', {

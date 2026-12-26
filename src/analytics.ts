@@ -28,7 +28,7 @@ export class RunAnalytics {
   private phase = 1;
 
   private track(event: string, params: Params = {}): void {
-    const data = { ...params, game_version: '1.1.0', run_id: this.runId, phase: this.phase };
+    const data = { ...params, game_version: '1.2.0', run_id: this.runId, phase: this.phase };
     if (import.meta.env.DEV) console.log('[analytics]', event, data);
     if (!enabled) return;
     try {

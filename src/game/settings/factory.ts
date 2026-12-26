@@ -1,3 +1,5 @@
+import { BLUE_ZOMBIE_FIRST_SECONDS } from './enemies';
+
 export const RUN_SECONDS = 900;
 export const FINAL_PHASE = 870;
 export const FINAL_BONUS = 100;
@@ -15,5 +17,5 @@ export const STAFF = {
 };
 export type Staff = keyof typeof STAFF;
 export const STAFF_INTERVAL = 12;
-export const HORDE_TIMES = [120, 600, 780];
+export const HORDE_TIMES = [BLUE_ZOMBIE_FIRST_SECONDS, 600, 780];
 export const MEGA_TIMES = [450, 720];
